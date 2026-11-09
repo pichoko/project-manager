@@ -43,7 +43,7 @@ export function removeRule(id: string): void {
 
 export interface TariffCalculationInput {
   discipline: string
-  floorCount: number
+  floorCount?: number
   area: number
   tariffVersionId?: string
   basis?: TariffCalculationBasis
@@ -87,22 +87,31 @@ export function calculateTariff(
     return { ok: false, message: 'هیچ نسخه‌ی تعرفه‌ای در تنظیمات ثبت نشده است.' }
   }
 
+  if (!Number.isFinite(input.area) || input.area <= 0) {
+    return { ok: false, message: 'برای محاسبه‌ی مبلغ برآورد، متراژ معتبر پروژه لازم است.' }
+  }
+  if (basis !== 'area' && (!Number.isSafeInteger(input.floorCount) || (input.floorCount ?? 0) < 1)) {
+    return { ok: false, message: 'برای مبنای تعداد سقف یا هر دو معیار، تعداد سقف معتبر پروژه لازم است.' }
+  }
+
   const rules = listTariffRules(version.id).filter((r) => r.discipline === input.discipline)
+  const floorCount = input.floorCount
 
   const matchedRules = rules.filter((rule) => {
     const matchesFloors =
-      input.floorCount >= rule.minFloors &&
-      (rule.maxFloors == null || input.floorCount <= rule.maxFloors)
+      floorCount !== undefined &&
+      floorCount >= rule.minFloors &&
+      (rule.maxFloors == null || floorCount <= rule.maxFloors)
     const matchesArea = input.area >= rule.minArea && (rule.maxArea == null || input.area <= rule.maxArea)
     return (basis === 'area' || matchesFloors) && (basis === 'floors' || matchesArea)
   })
 
   if (matchedRules.length === 0) {
     const criterion = basis === 'floors'
-      ? `${input.floorCount} سقف`
+      ? `${floorCount} سقف`
       : basis === 'area'
         ? `${input.area} متر مربع`
-        : `${input.floorCount} سقف و ${input.area} متر مربع`
+        : `${floorCount} سقف و ${input.area} متر مربع`
     return {
       ok: false,
       message: `برای مبنای ${criterion} در تعرفه‌ی سال ${version.year} بازه‌ای تعریف نشده است.`
@@ -122,12 +131,17 @@ export function calculateTariff(
         right.minFloors - left.minFloors ||
         (left.maxFloors ?? Number.POSITIVE_INFINITY) - (right.maxFloors ?? Number.POSITIVE_INFINITY)
     )[0]
+  const basisDescription = basis === 'floors'
+    ? `مبنای تعداد سقف: ${floorCount}`
+    : basis === 'area'
+      ? `مبنای متراژ: ${input.area} متر`
+      : `${floorCount} سقف، ${input.area} متر`
 
   return {
     ok: true,
     unitRate: matched.unitRate,
     amount: Math.round(input.area * matched.unitRate),
-    ruleDescription: `تعرفه ${version.year} (${input.floorCount} سقف، ${input.area} متر) × ${matched.unitRate.toLocaleString('en-US')} تومان`,
+    ruleDescription: `تعرفه ${version.year} (${basisDescription})؛ مبلغ بر اساس ${input.area} متر × ${matched.unitRate.toLocaleString('en-US')} تومان`,
     tariffYear: version.year,
     tariffVersionId: version.id
   }

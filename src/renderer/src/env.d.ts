@@ -388,7 +388,7 @@ export interface ProjectManagerApi {
   createFinancialEvent: (input: Record<string, unknown>) => Promise<ApiResult<{ id: string }>>
   calculateTariff: (input: {
     discipline: string
-    floorCount: number
+    floorCount?: number
     area: number
     tariffVersionId?: string
     basis?: TariffCalculationBasis

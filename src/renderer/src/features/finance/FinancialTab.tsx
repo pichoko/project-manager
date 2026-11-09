@@ -171,8 +171,16 @@ export function FinancialTab({
     setTariffNote(null)
     setShowTariffBasisOptions(false)
 
-    if (!project.floorCount || !project.initialArea) {
-      setTariffError('برای محاسبه‌ی خودکار، اول «تعداد طبقات» و «متراژ» رو در تب کلیات ثبت کنید.')
+    if (
+      project.initialArea == null ||
+      project.initialArea <= 0 ||
+      (basis !== 'area' && (project.floorCount == null || project.floorCount <= 0))
+    ) {
+      setTariffError(
+        basis === 'area'
+          ? 'برای محاسبه بر مبنای متراژ، ابتدا متراژ معتبر را در تب کلیات ثبت کنید.'
+          : 'برای این مبنا، ابتدا تعداد سقف و متراژ معتبر را در تب کلیات ثبت کنید.'
+      )
       return
     }
     if (!selectedTariffVersionId) {
@@ -194,7 +202,7 @@ export function FinancialTab({
 
       const response = await window.api.calculateTariff({
         discipline: 'civil',
-        floorCount: project.floorCount,
+        floorCount: project.floorCount ?? undefined,
         area: project.initialArea,
         tariffVersionId: selectedTariffVersionId,
         basis
