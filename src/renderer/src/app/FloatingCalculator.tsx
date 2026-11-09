@@ -6,14 +6,19 @@ import {
   Clipboard,
   Copy,
   Delete,
+  CalendarDays,
   X
 } from 'lucide-react'
 import { Button } from '@renderer/shared/ui/Button'
+import { daysInJalaliMonth, toGregorian, toJalali } from '@renderer/shared/jalali'
 import {
   evaluateCalculatorExpression,
   formatCalculatorExpression,
   formatCalculatorNumber
 } from '@renderer/shared/calculatorMath'
+
+type CalculatorTool = 'calculator' | 'date'
+type DateConversionMode = 'gregorian-to-jalali' | 'jalali-to-gregorian'
 
 const calculatorKeys = [
   { label: '۷', value: '7' },
@@ -40,6 +45,11 @@ export function FloatingCalculator(): JSX.Element {
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [clipboardMessage, setClipboardMessage] = useState<string | null>(null)
+  const [activeTool, setActiveTool] = useState<CalculatorTool>('calculator')
+  const [dateMode, setDateMode] = useState<DateConversionMode>('gregorian-to-jalali')
+  const [dateInput, setDateInput] = useState('')
+  const [dateResult, setDateResult] = useState<string | null>(null)
+  const [dateError, setDateError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -143,6 +153,42 @@ export function FloatingCalculator(): JSX.Element {
     }
   }
 
+  const convertDate = (): void => {
+    const normalized = toEnglishDigits(dateInput.trim()).replace(/[./]/g, '-')
+    const parts = normalized.split('-')
+    if (parts.length !== 3 || parts.some((part) => !/^\d+$/.test(part))) {
+      setDateResult(null)
+      setDateError(dateMode === 'gregorian-to-jalali'
+        ? 'تاریخ میلادی را به‌شکل سال-ماه-روز وارد کنید.'
+        : 'تاریخ شمسی را به‌شکل سال/ماه/روز وارد کنید.')
+      return
+    }
+
+    const [year, month, day] = parts.map(Number)
+    try {
+      if (dateMode === 'gregorian-to-jalali') {
+        const daysInMonth = month === 2
+          ? isGregorianLeapYear(year) ? 29 : 28
+          : [4, 6, 9, 11].includes(month) ? 30 : 31
+        if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth) {
+          throw new Error('تاریخ میلادی معتبر نیست.')
+        }
+        const converted = toJalali(year, month, day)
+        setDateResult(toPersianDigits(`${converted.jy}/${padDatePart(converted.jm)}/${padDatePart(converted.jd)}`))
+      } else {
+        if (month < 1 || month > 12 || day < 1 || day > daysInJalaliMonth(year, month)) {
+          throw new Error('تاریخ شمسی معتبر نیست.')
+        }
+        const converted = toGregorian(year, month, day)
+        setDateResult(`${converted.gy}-${padDatePart(converted.gm)}-${padDatePart(converted.gd)}`)
+      }
+      setDateError(null)
+    } catch (cause) {
+      setDateResult(null)
+      setDateError(cause instanceof Error ? cause.message : 'تبدیل تاریخ انجام نشد.')
+    }
+  }
+
   return createPortal(
     <>
       <button
@@ -167,8 +213,10 @@ export function FloatingCalculator(): JSX.Element {
         >
           <div className="flex items-center justify-between border-b border-neutral-800 px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-neutral-100">
-              <Calculator size={16} className="text-emerald-300" />
-              ماشین‌حساب
+              {activeTool === 'calculator'
+                ? <Calculator size={16} className="text-emerald-300" />
+                : <CalendarDays size={16} className="text-sky-300" />}
+              ابزارها
             </div>
             <button
               type="button"
@@ -181,6 +229,35 @@ export function FloatingCalculator(): JSX.Element {
           </div>
 
           <div className="space-y-3 p-4">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-white/[0.025] p-1">
+              <button
+                type="button"
+                aria-pressed={activeTool === 'calculator'}
+                onClick={() => {
+                  setActiveTool('calculator')
+                }}
+                className={`rounded-lg px-2 py-2 text-[11px] transition-colors ${
+                  activeTool === 'calculator' ? 'bg-emerald-300/10 text-emerald-200' : 'text-neutral-400 hover:text-neutral-200'
+                }`}
+              >
+                ماشین‌حساب
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeTool === 'date'}
+                onClick={() => {
+                  setActiveTool('date')
+                }}
+                className={`rounded-lg px-2 py-2 text-[11px] transition-colors ${
+                  activeTool === 'date' ? 'bg-sky-300/10 text-sky-200' : 'text-neutral-400 hover:text-neutral-200'
+                }`}
+              >
+                تبدیل تاریخ
+              </button>
+            </div>
+
+            {activeTool === 'calculator' ? (
+            <>
             <div className="rounded-xl border border-white/10 bg-white/[0.045] p-3 shadow-inner shadow-white/[0.025] backdrop-blur-lg">
               <input
                 ref={inputRef}
@@ -270,6 +347,78 @@ export function FloatingCalculator(): JSX.Element {
             <p className="text-center text-[10px] text-neutral-600">
               صفحه‌کلید: Enter برای محاسبه · Ctrl+C / Ctrl+V برای کپی و پیست
             </p>
+            </>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={dateMode === 'gregorian-to-jalali'}
+                    onClick={() => {
+                      setDateMode('gregorian-to-jalali')
+                      setDateInput('')
+                      setDateResult(null)
+                      setDateError(null)
+                    }}
+                    className={`rounded-lg border px-2 py-2 text-[10px] transition-colors ${
+                      dateMode === 'gregorian-to-jalali' ? 'border-sky-300/20 bg-sky-300/[0.08] text-sky-200' : 'border-transparent text-neutral-500 hover:text-neutral-300'
+                    }`}
+                  >
+                    میلادی به شمسی
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={dateMode === 'jalali-to-gregorian'}
+                    onClick={() => {
+                      setDateMode('jalali-to-gregorian')
+                      setDateInput('')
+                      setDateResult(null)
+                      setDateError(null)
+                    }}
+                    className={`rounded-lg border px-2 py-2 text-[10px] transition-colors ${
+                      dateMode === 'jalali-to-gregorian' ? 'border-sky-300/20 bg-sky-300/[0.08] text-sky-200' : 'border-transparent text-neutral-500 hover:text-neutral-300'
+                    }`}
+                  >
+                    شمسی به میلادی
+                  </button>
+                </div>
+                <div>
+                  <label htmlFor="calculator-date-input" className="mb-1.5 block text-xs text-neutral-400">
+                    {dateMode === 'gregorian-to-jalali' ? 'تاریخ میلادی' : 'تاریخ شمسی'}
+                  </label>
+                  <input
+                    id="calculator-date-input"
+                    value={dateInput}
+                    onChange={(event) => {
+                      setDateInput(event.target.value)
+                      setDateResult(null)
+                      setDateError(null)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        convertDate()
+                      }
+                    }}
+                    dir="ltr"
+                    inputMode="numeric"
+                    placeholder={dateMode === 'gregorian-to-jalali' ? '2026-03-21' : '۱۴۰۵/۰۱/۰۱'}
+                    className="w-full rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2.5 text-left text-sm text-neutral-100 outline-none placeholder:text-neutral-600 focus:border-sky-300/40"
+                  />
+                </div>
+                <Button type="button" className="w-full py-2.5" onClick={convertDate}>
+                  <CalendarDays size={15} />
+                  تبدیل به {dateMode === 'gregorian-to-jalali' ? 'شمسی' : 'میلادی'}
+                </Button>
+                {dateError && <p role="alert" className="rounded-lg bg-red-400/[0.07] px-3 py-2 text-xs text-red-300">{dateError}</p>}
+                {dateResult && (
+                  <div className="rounded-xl border border-sky-300/20 bg-sky-300/[0.07] p-3">
+                    <p className="text-[10px] text-sky-200/70">تاریخ تبدیل‌شده</p>
+                    <p dir="ltr" className="mt-1 text-center text-lg font-semibold tracking-wide text-sky-100">{dateResult}</p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -293,4 +442,22 @@ function KeyButton({ label, onClick }: { label: string; onClick: () => void }): 
       {label}
     </button>
   )
+}
+
+function toEnglishDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+}
+
+function toPersianDigits(value: string): string {
+  return value.replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
+}
+
+function padDatePart(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function isGregorianLeapYear(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
 }
