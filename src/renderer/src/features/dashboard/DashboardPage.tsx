@@ -140,7 +140,7 @@ export function DashboardPage(): JSX.Element {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-110px)] max-w-7xl flex-col gap-4 lg:h-[calc(100vh-180px)] lg:min-h-[560px]">
+    <div className="mx-auto flex min-h-[calc(100vh-110px)] max-w-7xl flex-col gap-4">
       <section className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="mb-1 flex items-center gap-2 text-[11px] font-medium text-brand-300">
@@ -232,7 +232,7 @@ export function DashboardPage(): JSX.Element {
             </div>
           </section>
 
-          <section className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,0.8fr)_minmax(0,1.2fr)]" aria-label="برنامه‌ی امروز">
+          <section className="grid grid-cols-1 gap-4 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(180px,auto)_minmax(240px,1fr)]" aria-label="برنامه‌ی امروز">
           <Card className="border-brand-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(52,211,153,0.07),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.82),rgba(10,13,20,0.88))] p-4 transition duration-200 hover:border-brand-300/20 animate-rise-in lg:col-start-1 lg:col-span-7 lg:row-start-1 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
