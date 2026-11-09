@@ -1,0 +1,31 @@
+appId: com.projectmanager.app
+productName: ProjectManager
+directories:
+  buildResources: build
+  output: dist
+compression: maximum
+electronLanguages:
+  - en-US
+files:
+  - '!docs/**'
+  - '!build/**'
+  - '!drizzle.config.ts'
+  - '!tsconfig*.json'
+  - '!postcss.config.js'
+  - '!tailwind.config.js'
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+win:
+  target: nsis
+  icon: build/icon.ico
+  artifactName: ${productName}-${version}-setup.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+publish:
+  provider: github
+  owner: pichoko
+  repo: Manager

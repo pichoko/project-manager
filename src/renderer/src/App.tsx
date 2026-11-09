@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { AppShell } from '@renderer/app/AppShell'
+import { AccessGate } from '@renderer/app/AccessGate'
+import { DashboardPage } from '@renderer/features/dashboard/DashboardPage'
+import { ProjectsPage } from '@renderer/features/projects/ProjectsPage'
+import { ProjectsNewPage } from '@renderer/features/projects/ProjectsNewPage'
+import { ProjectDetailPage } from '@renderer/features/projects/ProjectDetailPage'
+import { ProjectEditPage } from '@renderer/features/projects/ProjectEditPage'
+import { ReportsPage } from '@renderer/features/reports/ReportsPage'
+import { SettingsPage } from '@renderer/features/settings/SettingsPage'
+import { OfficeExpensesPage } from '@renderer/features/office-expenses/OfficeExpensesPage'
+import { RemindersPage } from '@renderer/features/reminders/RemindersPage'
+import { PaymentsPage } from '@renderer/features/finance/PaymentsPage'
+
+function App(): JSX.Element {
+  const [access, setAccess] = useState<'checking' | 'locked' | 'unlocked'>('checking')
+  const [accessError, setAccessError] = useState<string | null>(null)
+
+  const checkAccess = async (): Promise<void> => {
+    setAccess('checking')
+    setAccessError(null)
+    try {
+      const response = await window.api.getAccessPinStatus()
+      if (!response.ok || !response.data) {
+        setAccessError(response.error?.message ?? 'بررسی وضعیت رمز برنامه ناموفق بود.')
+        return
+      }
+      setAccess(response.data.pinConfigured ? 'locked' : 'unlocked')
+    } catch (cause) {
+      setAccessError(cause instanceof Error ? cause.message : 'بررسی وضعیت رمز برنامه ناموفق بود.')
+    }
+  }
+
+  useEffect(() => {
+    void checkAccess()
+  }, [])
+
+  if (access === 'checking' || accessError) {
+    return (
+      <AccessGate
+        checking={access === 'checking'}
+        error={accessError}
+        onRetry={() => void checkAccess()}
+      />
+    )
+  }
+  if (access === 'locked') {
+    return <AccessGate onUnlock={() => setAccess('unlocked')} />
+  }
+
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/reminders" element={<RemindersPage />} />
+        <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/projects/new" element={<ProjectsNewPage />} />
+        <Route path="/projects/:id" element={<ProjectDetailPage />} />
+        <Route path="/projects/:id/edit" element={<ProjectEditPage />} />
+        <Route path="/payments" element={<PaymentsPage />} />
+        <Route path="/office-expenses" element={<OfficeExpensesPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default App

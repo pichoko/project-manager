@@ -1,0 +1,182 @@
+import { useMemo, useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Button } from '@renderer/shared/ui/Button'
+import { Card } from '@renderer/shared/ui/Card'
+import { DualDate } from '@renderer/shared/ui/DualDate'
+import { daysInJalaliMonth, JALALI_MONTH_NAMES, todayAsIso, toGregorian, toJalali } from '@renderer/shared/jalali'
+import type { ProjectRecord } from '@renderer/env'
+
+const weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
+const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
+
+function toPersian(value: number): string {
+  return String(value).replace(/\d/g, (digit) => persianDigits[Number(digit)])
+}
+
+function toIsoDate(year: number, month: number, day: number): string {
+  const date = toGregorian(year, month, day)
+  return `${date.gy}-${String(date.gm).padStart(2, '0')}-${String(date.gd).padStart(2, '0')}`
+}
+
+export function ProjectsCalendar({
+  projects,
+  onOpenProject
+}: {
+  projects: ProjectRecord[]
+  onOpenProject: (id: string) => void
+}): JSX.Element {
+  const today = todayAsIso()
+  const todayDate = toJalali(...today.split('-').map(Number) as [number, number, number])
+  const [year, setYear] = useState(todayDate.jy)
+  const [month, setMonth] = useState(todayDate.jm)
+  const [selectedDate, setSelectedDate] = useState(today)
+
+  const projectsByDate = useMemo(() => {
+    const grouped = new Map<string, ProjectRecord[]>()
+    for (const project of projects) {
+      const date = (project.statusDate || project.createdAt).slice(0, 10)
+      const group = grouped.get(date) ?? []
+      group.push(project)
+      grouped.set(date, group)
+    }
+    return grouped
+  }, [projects])
+
+  const monthStart = toGregorian(year, month, 1)
+  const firstWeekday = (new Date(Date.UTC(monthStart.gy, monthStart.gm - 1, monthStart.gd)).getUTCDay() + 1) % 7
+  const dayCount = daysInJalaliMonth(year, month)
+  const totalCells = Math.ceil((firstWeekday + dayCount) / 7) * 7
+  const days = [
+    ...Array.from({ length: firstWeekday }, () => null as number | null),
+    ...Array.from({ length: dayCount }, (_, index) => index + 1),
+    ...Array.from({ length: totalCells - firstWeekday - dayCount }, () => null as number | null)
+  ]
+  const dayProjects = projectsByDate.get(selectedDate) ?? []
+
+  const moveMonth = (amount: number): void => {
+    const date = new Date(year, month - 1 + amount, 1)
+    setYear(date.getFullYear())
+    setMonth(date.getMonth() + 1)
+    setSelectedDate('')
+  }
+
+  const goToToday = (): void => {
+    setYear(todayDate.jy)
+    setMonth(todayDate.jm)
+    setSelectedDate(today)
+  }
+
+  return (
+    <div className="grid gap-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(260px,0.95fr)]">
+      <Card className="p-3 sm:p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <button
+            type="button"
+            aria-label="ماه قبل"
+            onClick={() => moveMonth(-1)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
+          >
+            <ChevronRight size={17} />
+          </button>
+          <div className="text-center">
+            <h2 className="text-sm font-semibold text-neutral-100">
+              {JALALI_MONTH_NAMES[month - 1]} {toPersian(year)}
+            </h2>
+            <p className="mt-1 text-[10px] text-neutral-500">تاریخ آخرین تغییر وضعیت؛ در نبود آن، روز ثبت</p>
+          </div>
+          <button
+            type="button"
+            aria-label="ماه بعد"
+            onClick={() => moveMonth(1)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
+          >
+            <ChevronLeft size={17} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
+          {weekdays.map((day, index) => (
+            <span key={`${day}-${index}`} className="py-1.5 text-center text-[10px] font-medium text-neutral-500">
+              {day}
+            </span>
+          ))}
+          {days.map((day, index) => {
+            if (day === null) return <span key={`empty-${index}`} />
+            const date = toIsoDate(year, month, day)
+            const count = projectsByDate.get(date)?.length ?? 0
+            const selected = date === selectedDate
+            return (
+              <button
+                key={date}
+                type="button"
+                aria-label={`${toPersian(day)}، ${count.toLocaleString('fa-IR')} پروژه`}
+                aria-pressed={selected}
+                onClick={() => setSelectedDate(date)}
+                className={`relative flex aspect-square min-h-8 flex-col items-center justify-center rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 ${
+                  selected
+                    ? 'bg-emerald-500 text-neutral-950'
+                    : date === today
+                      ? 'border border-emerald-400/50 text-emerald-200 hover:bg-emerald-400/10'
+                      : 'text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                {toPersian(day)}
+                {count > 0 && (
+                  <span className={`absolute bottom-1 h-1 w-1 rounded-full ${selected ? 'bg-neutral-950' : 'bg-sky-300'}`} />
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between border-t border-neutral-800 pt-2.5">
+          <span className="flex items-center gap-1.5 text-[10px] text-neutral-500">
+            <i className="h-2 w-2 rounded-full bg-sky-300" />
+            پرونده‌ی ثبت‌شده
+          </span>
+          <Button type="button" variant="secondary" className="py-1.5 text-xs" onClick={goToToday}>
+            امروز
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="min-h-[280px] p-3 sm:p-4">
+        <div className="mb-3 flex items-center justify-between gap-3 border-b border-neutral-800 pb-2.5">
+          <div>
+            <div className="flex items-center gap-2">
+              <CalendarDays size={15} className="text-emerald-300" />
+              <h2 className="text-sm font-semibold text-neutral-100">پروژه‌های این روز</h2>
+            </div>
+            {selectedDate && <p className="mt-1 text-xs text-neutral-500"><DualDate date={selectedDate} /></p>}
+          </div>
+          <span className="rounded-lg bg-neutral-800 px-2 py-1 text-xs text-neutral-400">
+            {dayProjects.length.toLocaleString('fa-IR')}
+          </span>
+        </div>
+        {!selectedDate ? (
+          <p className="py-12 text-center text-sm text-neutral-500">برای دیدن پرونده‌ها یک روز را انتخاب کنید.</p>
+        ) : dayProjects.length === 0 ? (
+          <p className="py-12 text-center text-sm text-neutral-500">پروژه‌ای در این روز ثبت نشده است.</p>
+        ) : (
+          <ul className="max-h-[320px] space-y-1.5 overflow-y-auto pr-0.5">
+            {dayProjects.map((project) => (
+              <li key={project.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenProject(project.id)}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/45 px-3 py-2.5 text-right transition-colors hover:border-brand-400/30 hover:bg-neutral-800/50"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-emerald-300">{project.projectNumber}</span>
+                    <span className="mt-1 block truncate text-sm text-neutral-200">{project.quotaDeductorName || '—'}</span>
+                  </span>
+                  <ChevronLeft size={15} className="flex-shrink-0 text-neutral-600" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}
