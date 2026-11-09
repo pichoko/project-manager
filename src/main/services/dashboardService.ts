@@ -3,7 +3,7 @@ import { listSettingsByCategory } from '../database/repositories/settings'
 import { listUpcomingReminders } from './reminderService'
 import {
   computeFinancialSummary,
-  getNetReceivedSummary,
+  getPaymentTotalsSummary,
   groupOutstandingByReferrer,
   type OutstandingByReferrer,
   type OutstandingProject
@@ -33,8 +33,9 @@ export interface DashboardData {
   archivedProjects: number
   totalContractAmount: number
   totalReceived: number
+  totalRefunded: number
+  stamperFeesPaid: number
   netReceived: number
-  netOfficeIncome: number
   totalBalance: number
   projectsWithBalanceCount: number
   projectsNeedingAttention: ProjectAttentionItem[]
@@ -56,8 +57,6 @@ export function getDashboardData(): DashboardData {
   const archivedStatus = statuses.find((s) => s.name === 'آرشیو')
 
   let totalContractAmount = 0
-  let totalReceived = 0
-  let netOfficeIncome = 0
   let totalBalance = 0
   const needingAttention: ProjectAttentionItem[] = []
   const outstandingProjects: OutstandingProject[] = []
@@ -65,8 +64,6 @@ export function getDashboardData(): DashboardData {
   for (const p of allProjects) {
     const summary = computeFinancialSummary(p.id)
     totalContractAmount += summary.contractAmount
-    totalReceived += summary.totalPayments
-    netOfficeIncome += summary.netOfficeShare
     totalBalance += summary.balance
 
     if (summary.balance > 0) {
@@ -118,15 +115,17 @@ export function getDashboardData(): DashboardData {
       statusName: statusNameById.get(project.statusId) ?? null,
       createdAt: project.createdAt
     }))
+  const paymentTotals = getPaymentTotalsSummary()
 
   return {
     totalProjects: allProjects.length,
     activeProjects: allProjects.length - archivedProjects,
     archivedProjects,
     totalContractAmount,
-    totalReceived,
-    netReceived: getNetReceivedSummary().netReceived,
-    netOfficeIncome,
+    totalReceived: paymentTotals.totalReceived,
+    totalRefunded: paymentTotals.totalRefunded,
+    stamperFeesPaid: paymentTotals.stamperFeesPaid,
+    netReceived: paymentTotals.netReceived,
     totalBalance,
     projectsWithBalanceCount: needingAttention.length,
     projectsNeedingAttention: needingAttention,

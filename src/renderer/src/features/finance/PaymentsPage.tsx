@@ -25,6 +25,7 @@ export function PaymentsPage(): JSX.Element {
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null)
   const [referrerFilterOpen, setReferrerFilterOpen] = useState(false)
   const [expandedReferrer, setExpandedReferrer] = useState<string | null>(null)
+  const [refundsDialogOpen, setRefundsDialogOpen] = useState(false)
 
   const load = async (): Promise<void> => {
     setLoading(true)
@@ -47,6 +48,15 @@ export function PaymentsPage(): JSX.Element {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [referrerFilterOpen])
+
+  useEffect(() => {
+    if (!refundsDialogOpen) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setRefundsDialogOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [refundsDialogOpen])
 
   const monthly = useMemo(
     () => data?.monthly.slice(-monthsShown) ?? [],
@@ -72,7 +82,7 @@ export function PaymentsPage(): JSX.Element {
           <p className="mb-2 text-xs font-medium text-emerald-300">فضای کاری / مالی</p>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-50">پرداخت‌ها</h1>
           <p className="mt-1.5 text-sm text-neutral-400">
-            روند دریافت‌ها، روش‌های پرداخت و مطالبات پروژه‌ها.
+            دریافتی خالص پس از استرداد و دستمزد مهر، روند پرداخت‌ها و پروژه‌های دارای استرداد یا مطالبه.
           </p>
         </div>
         <Button variant="secondary" onClick={() => void load()} disabled={loading}>
@@ -115,7 +125,14 @@ export function PaymentsPage(): JSX.Element {
             </Card>
             <MetricCard label="مجموع دریافتی" value={formatToman(data.totalReceived)} detail="جمع پرداخت‌های ثبت‌شده" icon={CircleDollarSign} accentClassName="text-emerald-300" />
             <MetricCard label="مانده‌ی مطالبات" value={formatToman(data.projectBalance)} detail={`${data.outstandingProjects.length.toLocaleString('fa-IR')} پروژه دارای مانده`} icon={BarChart3} accentClassName="text-amber-300" />
-            <MetricCard label="مجموع استرداد" value={formatToman(data.totalRefunded)} detail="مبالغ برگشت‌داده‌شده" icon={RefreshCw} accentClassName="text-rose-300" />
+            <button
+              type="button"
+              onClick={() => setRefundsDialogOpen(true)}
+              aria-haspopup="dialog"
+              className="rounded-2xl text-right transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
+            >
+              <MetricCard label="مجموع استرداد" value={formatToman(data.totalRefunded)} detail="برای دیدن پروژه‌های دارای استرداد کلیک کنید" icon={RefreshCw} accentClassName="text-rose-300" />
+            </button>
             <MetricCard label="پرداختی مهر کسر سهمیه" value={formatToman(data.stamperFeesPaid)} detail="مجموع دستمزد مهرهای پرداخت‌شده" icon={CircleDollarSign} accentClassName="text-violet-300" />
           </div>
 
@@ -123,12 +140,12 @@ export function PaymentsPage(): JSX.Element {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-neutral-100">خالص دریافتی به تفکیک سال شمسی</h2>
-                <p className="mt-1 text-xs text-neutral-500">مجموع پرداخت‌ها پس از کسر استردادها در هر سال</p>
+                <p className="mt-1 text-xs text-neutral-500">دریافتی پس از کسر استردادها و پرداختی دستمزد مهر در همان سال</p>
               </div>
               <CircleDollarSign size={17} className="text-emerald-300" />
             </div>
             {data.yearlyNetReceived.length === 0 ? (
-              <p className="py-5 text-center text-sm text-neutral-500">هنوز پرداخت یا استردادی ثبت نشده است.</p>
+              <p className="py-5 text-center text-sm text-neutral-500">برای این سال پرداخت، استرداد یا دستمزد مهر ثبت نشده است.</p>
             ) : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {data.yearlyNetReceived.map((year) => (
@@ -380,6 +397,59 @@ export function PaymentsPage(): JSX.Element {
                 <footer className="border-t border-white/[0.08] px-4 py-2 text-left text-[10px] text-neutral-500 sm:px-6">
                   Esc بستن
                 </footer>
+              </section>
+            </div>
+          )}
+          {refundsDialogOpen && (
+            <div
+              className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-[7vh] backdrop-blur-sm sm:px-6"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setRefundsDialogOpen(false)
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="refund-projects-title"
+                className="w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/90 shadow-2xl shadow-black/50 backdrop-blur-2xl"
+              >
+                <header className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-4 py-4 sm:px-6">
+                  <div>
+                    <h2 id="refund-projects-title" className="text-sm font-bold text-neutral-100">پروژه‌های دارای استرداد</h2>
+                    <p className="mt-1 text-xs text-neutral-400">جمع مبلغ و تعداد استردادهای ثبت‌شده برای هر پروژه</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRefundsDialogOpen(false)}
+                    aria-label="بستن فهرست استردادها"
+                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-100"
+                  >
+                    <X size={16} />
+                  </button>
+                </header>
+                <div className="max-h-[70vh] space-y-1 overflow-y-auto p-3 sm:p-4">
+                  {data.refundsByProject.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-neutral-400">پروژه‌ای با استرداد ثبت‌شده وجود ندارد.</p>
+                  ) : (
+                    data.refundsByProject.map((project) => (
+                      <button
+                        key={project.projectId}
+                        type="button"
+                        onClick={() => {
+                          setRefundsDialogOpen(false)
+                          navigate(`/projects/${project.projectId}`)
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-right transition-colors hover:bg-white/[0.04]"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-rose-200">پرونده‌ی {project.projectNumber}</span>
+                          <span className="mt-1 block truncate text-[10px] text-neutral-400">{project.projectName || project.ownerName} · {project.refundCount.toLocaleString('fa-IR')} استرداد</span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-rose-300">{formatToman(project.totalRefunded)}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
               </section>
             </div>
           )}

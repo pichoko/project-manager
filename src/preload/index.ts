@@ -87,6 +87,7 @@ const api = {
   deleteProject: (id: string) => ipcRenderer.invoke('projects:delete', id),
   restoreProject: (id: string) => ipcRenderer.invoke('projects:restore', id),
   listDeletedProjects: () => ipcRenderer.invoke('projects:listDeleted'),
+  purgeArchivedProject: (id: string) => ipcRenderer.invoke('projects:purgeArchivedOne', id),
   purgeArchivedProjects: () => ipcRenderer.invoke('projects:purgeArchived'),
   searchProjects: (query: string) => ipcRenderer.invoke('projects:search', query),
   setActiveTariffVersion: (id: string) => ipcRenderer.invoke('tariff:setActiveVersion', id),

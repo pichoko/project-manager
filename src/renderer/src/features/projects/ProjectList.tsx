@@ -69,6 +69,7 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
   const [attentionLoading, setAttentionLoading] = useState(false)
   const [showDeleted, setShowDeleted] = useState(false)
   const [purgingArchive, setPurgingArchive] = useState(false)
+  const [purgingProjectId, setPurgingProjectId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<ProjectView>(savedView)
   const [projectOrder, setProjectOrder] = useState<ProjectOrder>(() => {
@@ -252,6 +253,28 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
     }
   }
 
+  const handlePurgeProject = async (project: ProjectRecord): Promise<void> => {
+    const confirmed = window.confirm(
+      `پرونده‌ی ${project.projectNumber} و تمام اطلاعات وابسته، از جمله پرداخت‌ها، یادداشت‌ها و پیوست‌ها، برای همیشه حذف شود؟ این کار قابل بازگشت نیست.`
+    )
+    if (!confirmed) return
+
+    setPurgingProjectId(project.id)
+    setError(null)
+    try {
+      const response = await window.api.purgeArchivedProject(project.id)
+      if (!response.ok) {
+        setError(response.error?.message ?? 'حذف دائمی پروژه ناموفق بود.')
+        return
+      }
+      setProjects((current) => current.filter((item) => item.id !== project.id))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'حذف دائمی پروژه ناموفق بود.')
+    } finally {
+      setPurgingProjectId(null)
+    }
+  }
+
   const moveProject = async (project: ProjectRecord, targetId: string): Promise<void> => {
     const field = groupBy === 'status' ? 'statusId' : 'stageId'
     if (!targetId || project[field] === targetId || movingProjectId) return
@@ -377,7 +400,7 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
         badge={visibleProjects.length.toLocaleString('fa-IR')}
         icon={FolderPlus}
         defaultOpen
-        guide="با جستجو، نام مالک، شماره‌ی پرونده و توضیحات را پیدا کنید؛ فیلتر وضعیت، نمایش را محدود می‌کند. جدول برای ویرایش سریع وضعیت، کانبان برای جابه‌جایی گروهی و تقویم برای مرور زمانی است. نما و فیلترها برای مراجعه‌ی بعدی حفظ می‌شوند."
+        guide="با جستجو، شماره‌ی پرونده، نام مالک و توضیحات را پیدا کنید. جدول شامل توضیحات پرونده است؛ حالت فشرده فقط شماره، مالک، کسر سهمیه‌کننده و متراژ را نشان می‌دهد. کانبان هر ستون را جداگانه اسکرول می‌کند و تقویم پروژه‌ها را بر اساس تاریخ آخرین تغییر وضعیت (یا تاریخ ثبت برای پروژه‌های بدون سابقه) مرتب می‌کند."
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -571,7 +594,11 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
             )}
           </div>
         ) : view === 'calendar' && !showDeleted ? (
-          <ProjectsCalendar projects={visibleProjects} onOpenProject={onOpenProject} />
+          <ProjectsCalendar
+            projects={visibleProjects}
+            archivedStatusId={statuses.find((status) => status.name === 'آرشیو')?.id}
+            onOpenProject={onOpenProject}
+          />
         ) : view === 'board' && !showDeleted ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -599,7 +626,7 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                 برای نمایش کانبان، ابتدا وضعیت و مرحله‌های پروژه را در تنظیمات تعریف کنید.
               </p>
             ) : (
-              <div className="flex items-start gap-3 overflow-x-auto pb-2">
+              <div className="flex items-start gap-2 overflow-x-auto overflow-y-hidden pb-2">
                 {boardCategories.map((category) => {
                   const groupedProjects = visibleProjects.filter((project) => project[categoryIdField] === category.id)
                   return (
@@ -611,23 +638,23 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                         const project = visibleProjects.find((item) => item.id === draggedProjectId)
                         if (project) void moveProject(project, category.id)
                       }}
-                      className="flex h-[min(68vh,620px)] w-[min(280px,78vw)] flex-shrink-0 flex-col rounded-xl border border-neutral-800 bg-neutral-950/40 p-2.5"
+                      className="flex h-[min(58vh,500px)] min-h-[280px] w-[min(240px,78vw)] flex-shrink-0 flex-col rounded-xl border border-neutral-800 bg-neutral-950/40 p-2"
                       aria-label={`${category.name}، ${groupedProjects.length} پروژه`}
                     >
-                      <header className="mb-2 flex flex-shrink-0 items-center justify-between gap-2 px-1">
-                        <h3 className="truncate text-sm font-semibold text-neutral-100">{category.name}</h3>
-                        <span className="rounded-lg bg-neutral-800 px-2 py-0.5 text-xs text-neutral-400">
+                      <header className="mb-1.5 flex flex-shrink-0 items-center justify-between gap-2 px-1">
+                        <h3 className="truncate text-xs font-semibold text-neutral-100">{category.name}</h3>
+                        <span className="rounded-md bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-400">
                           {groupedProjects.length.toLocaleString('fa-IR')}
                         </span>
                       </header>
-                      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain rounded-lg pr-1">
+                      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain rounded-lg pr-1">
                         {groupedProjects.map((project) => (
                           <article
                             key={project.id}
                             draggable={movingProjectId !== project.id}
                             onDragStart={() => setDraggedProjectId(project.id)}
                             onDragEnd={() => setDraggedProjectId(null)}
-                            className={`group rounded-lg border border-neutral-800 bg-neutral-900/80 p-2 transition-colors hover:border-brand-400/30 ${
+                            className={`group rounded-md border border-neutral-800 bg-neutral-900/80 p-1.5 transition-colors hover:border-brand-400/30 ${
                               movingProjectId === project.id ? 'opacity-50' : ''
                             }`}
                           >
@@ -640,26 +667,26 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                                 <span className="block truncate text-xs font-semibold text-brand-300">
                                   {project.projectNumber}
                                 </span>
-                                <span className="mt-1 block truncate text-sm font-medium text-neutral-100">
+                                <span className="mt-0.5 block truncate text-xs font-medium text-neutral-100">
                                   {project.quotaDeductorName || '—'}
                                 </span>
                               </button>
                               <GripVertical size={15} className="mt-0.5 flex-shrink-0 text-neutral-600 group-hover:text-neutral-400" />
                             </div>
-                            <p className="truncate text-xs text-neutral-500">{project.ownerName}</p>
-                            <div className="mt-2 flex flex-wrap gap-1">
+                            <p className="truncate text-[10px] text-neutral-500">مالک: {project.ownerName}</p>
+                            <div className="mt-1 flex flex-wrap gap-1">
                               {project.city && (
-                                <span className="rounded-md bg-neutral-800 px-2 py-1 text-[10px] text-neutral-400">
+                                <span className="rounded bg-neutral-800 px-1.5 py-0.5 text-[9px] text-neutral-400">
                                   {project.city}
                                 </span>
                               )}
                               {project.initialArea !== null && (
-                                <span className="rounded-md bg-neutral-800 px-2 py-1 text-[10px] text-neutral-400">
+                                <span className="rounded bg-neutral-800 px-1.5 py-0.5 text-[9px] text-neutral-400">
                                   {project.initialArea.toLocaleString('fa-IR')} متر
                                 </span>
                               )}
                             </div>
-                            <label className="mt-2 block">
+                            <label className="mt-1.5 block">
                               <span className="sr-only">
                                 انتقال {project.projectNumber} به {groupBy === 'status' ? 'وضعیت' : 'مرحله'}
                               </span>
@@ -667,7 +694,7 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                                 value={project[categoryIdField]}
                                 disabled={movingProjectId === project.id}
                                 onChange={(event) => void moveProject(project, event.target.value)}
-                                className="w-full rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-[11px] text-neutral-300 outline-none transition-colors focus:border-brand-400/50 disabled:opacity-50"
+                                className="w-full rounded border border-neutral-800 bg-neutral-950 px-1.5 py-1 text-[10px] text-neutral-300 outline-none transition-colors focus:border-brand-400/50 disabled:opacity-50"
                               >
                                 {boardCategories.map((option) => (
                                   <option key={option.id} value={option.id}>
@@ -690,14 +717,14 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-neutral-800/70">
-            <table className={`w-full ${rowDensity === 'compact' ? 'projects-table--compact min-w-[600px]' : 'min-w-[1000px]'} text-right text-sm`}>
+            <table className={`w-full ${rowDensity === 'compact' ? 'projects-table--compact min-w-[440px] table-fixed text-xs' : 'min-w-[1000px] text-sm'} text-right`}>
               <thead className="bg-neutral-950/40">
                 <tr className="border-b border-neutral-800 text-[11px] text-neutral-500">
-                  <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>شماره پرونده</th>
-                  {tableColumns.includes('ownerName') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>مالک</th>}
-                  {tableColumns.includes('projectName') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>کسر سهمیه‌کننده</th>}
+                  <th className={`${rowDensity === 'compact' ? 'w-[22%] px-2 py-1.5' : 'px-4 py-3.5'} font-medium`}>شماره پرونده</th>
+                  {tableColumns.includes('ownerName') && <th className={`${rowDensity === 'compact' ? 'w-[27%] px-2 py-1.5' : 'px-4 py-3.5'} font-medium`}>مالک</th>}
+                  {tableColumns.includes('projectName') && <th className={`${rowDensity === 'compact' ? 'w-[29%] px-2 py-1.5' : 'px-4 py-3.5'} font-medium`}>کسر سهمیه‌کننده</th>}
                   {tableColumns.includes('city') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>شهر</th>}
-                  {tableColumns.includes('initialArea') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>متراژ</th>}
+                  {tableColumns.includes('initialArea') && <th className={`${rowDensity === 'compact' ? 'w-[22%] px-2 py-1.5' : 'px-4 py-3.5'} font-medium`}>متراژ</th>}
                   {!showDeleted && tableColumns.includes('status') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>وضعیت</th>}
                   {tableColumns.includes('description') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>توضیحات</th>}
                   {(showDeleted || rowDensity !== 'compact') && <th className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3.5'} font-medium`}>{showDeleted ? 'اقدام' : ''}</th>}
@@ -714,9 +741,9 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                         : 'cursor-pointer transition-colors hover:bg-neutral-800/45'
                     }`}
                   >
-                    <td className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-4'} font-semibold text-brand-300`}>{p.projectNumber}</td>
-                    {tableColumns.includes('ownerName') && <td className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-4'} font-medium text-neutral-200`}>{p.ownerName}</td>}
-                    {tableColumns.includes('projectName') && <td className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-4'} text-neutral-400`}>{p.quotaDeductorName ?? '—'}</td>}
+                    <td className={`${rowDensity === 'compact' ? 'truncate px-2 py-1.5' : 'px-4 py-4'} font-semibold text-brand-300`} title={p.projectNumber}>{p.projectNumber}</td>
+                    {tableColumns.includes('ownerName') && <td className={`${rowDensity === 'compact' ? 'truncate px-2 py-1.5' : 'px-4 py-4'} font-medium text-neutral-200`} title={p.ownerName}>{p.ownerName}</td>}
+                    {tableColumns.includes('projectName') && <td className={`${rowDensity === 'compact' ? 'truncate px-2 py-1.5' : 'px-4 py-4'} text-neutral-400`} title={p.quotaDeductorName ?? undefined}>{p.quotaDeductorName ?? '—'}</td>}
                     {tableColumns.includes('city') && <td className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-4'} text-neutral-400`}>{p.city ?? '—'}</td>}
                     {tableColumns.includes('initialArea') && <td className={`${rowDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-4'} text-neutral-400`}>{p.initialArea ?? '—'}</td>}
                     {!showDeleted && tableColumns.includes('status') && (
@@ -750,6 +777,18 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                         >
                           <ArchiveRestore size={14} />
                           بازگردانی
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            void handlePurgeProject(p)
+                          }}
+                          disabled={purgingProjectId === p.id || purgingArchive}
+                          className="mr-1 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-50"
+                        >
+                          <Trash2 size={14} />
+                          {purgingProjectId === p.id ? 'در حال حذف...' : 'حذف دائمی'}
                         </button>
                       </td>
                     )}

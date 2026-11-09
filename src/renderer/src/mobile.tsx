@@ -19,8 +19,8 @@ interface MobileDashboard {
   activeProjects: number
   archivedProjects: number
   totalContractAmount: number
+  totalReceived: number
   netReceived: number
-  netOfficeIncome: number
   totalBalance: number
   projectsWithBalanceCount: number
   projectsNeedingAttention: Array<{
@@ -59,6 +59,14 @@ interface MobilePayments {
       ownerName: string
       balance: number
     }>
+  }>
+  refundsByProject?: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    totalRefunded: number
+    refundCount: number
   }>
 }
 
@@ -559,7 +567,7 @@ function DashboardView({ data }: { data: MobileDashboard }): JSX.Element {
         <MobileMetric label="خالص دریافتی" value={formatToman(data.netReceived)} icon={CircleDollarSign} />
         <MobileMetric label="مطالبات باز" value={formatToman(data.totalBalance)} icon={Wallet} />
         <MobileMetric label="مبلغ قراردادها" value={formatToman(data.totalContractAmount)} />
-        <MobileMetric label="خالص سهم دفتر" value={formatToman(data.netOfficeIncome)} />
+        <MobileMetric label="مجموع دریافتی" value={formatToman(data.totalReceived)} icon={CircleDollarSign} />
       </section>
       <section className="rounded-2xl border border-white/[0.08] bg-neutral-900/70 p-4">
         <h2 className="text-sm font-semibold text-neutral-100">مطالبات نیازمند توجه</h2>
@@ -592,6 +600,7 @@ function DashboardView({ data }: { data: MobileDashboard }): JSX.Element {
 }
 
 function PaymentsView({ data }: { data: MobilePayments }): JSX.Element {
+  const [refundsExpanded, setRefundsExpanded] = useState(false)
   const months = data.monthly.slice(-6)
   const maxMonthly = Math.max(1, ...months.map((month) => month.received))
   return (
@@ -600,11 +609,37 @@ function PaymentsView({ data }: { data: MobilePayments }): JSX.Element {
         <MobileMetric label="دریافتی خالص" value={formatToman(data.netReceived)} icon={Wallet} />
         <MobileMetric label="مجموع دریافتی" value={formatToman(data.totalReceived)} icon={CircleDollarSign} />
         <MobileMetric label="مانده‌ی مطالبات" value={formatToman(data.projectBalance)} icon={BarChart3} />
-        <MobileMetric label="مجموع استرداد" value={formatToman(data.totalRefunded)} />
+        <button
+          type="button"
+          aria-expanded={refundsExpanded}
+          onClick={() => setRefundsExpanded((expanded) => !expanded)}
+          className="min-w-0 rounded-2xl border border-white/[0.08] bg-neutral-900/70 p-3.5 text-right transition-colors hover:border-rose-300/20 hover:bg-rose-300/[0.04]"
+        >
+          <span className="block text-[11px] text-neutral-400">مجموع استرداد</span>
+          <span className="mt-2 block break-words text-sm font-bold text-rose-300">{formatToman(data.totalRefunded)}</span>
+          <span className="mt-1 block text-[10px] text-neutral-500">نمایش پروژه‌ها</span>
+        </button>
         <MobileMetric label="پرداختی مهر" value={formatToman(data.stamperFeesPaid)} />
       </section>
+      {refundsExpanded && (
+        <section className="rounded-2xl border border-rose-300/15 bg-neutral-900/70 p-4">
+          <h2 className="text-sm font-semibold text-neutral-100">پروژه‌های دارای استرداد</h2>
+          <div className="mt-3 space-y-2">
+            {data.refundsByProject?.length ? data.refundsByProject.map((project) => (
+              <div key={project.projectId} className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-neutral-200">پرونده‌ی {project.projectNumber} · {project.projectName || project.ownerName}</p>
+                  <p className="mt-1 text-[10px] text-neutral-500">{project.refundCount.toLocaleString('fa-IR')} استرداد</p>
+                </div>
+                <span className="shrink-0 text-xs font-semibold text-rose-300">{formatToman(project.totalRefunded)}</span>
+              </div>
+            )) : <p className="text-xs text-neutral-500">پروژه‌ای با استرداد ثبت‌شده وجود ندارد.</p>}
+          </div>
+        </section>
+      )}
       <section className="rounded-2xl border border-white/[0.08] bg-neutral-900/70 p-4">
         <h2 className="text-sm font-semibold text-neutral-100">دریافتی خالص سالانه</h2>
+        <p className="mt-1 text-[10px] text-neutral-500">پس از کسر استردادها و دستمزد مهر</p>
         <div className="mt-3 space-y-2.5">
           {data.yearlyNetReceived.length ? data.yearlyNetReceived.slice(0, 6).map((item) => (
             <div key={item.year} className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5">

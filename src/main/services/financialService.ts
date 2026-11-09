@@ -10,7 +10,11 @@ import {
   updateFinancialEvent as updateFinancialEventRecord,
   type FinancialEventType
 } from '../database/repositories/financialEvents'
-import { getStamperFeeTotal, getStamperFeesPaidTotal } from './professionalFeeService'
+import {
+  getStamperFeeTotal,
+  getStamperFeesPaidByYear,
+  getStamperFeesPaidTotal
+} from './professionalFeeService'
 
 export type { FinancialEventType }
 
@@ -115,6 +119,14 @@ export interface PaymentsAnalytics {
     balance: number
   }>
   outstandingByReferrer: OutstandingByReferrer[]
+  refundsByProject: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    totalRefunded: number
+    refundCount: number
+  }>
 }
 
 export interface OutstandingProject {
@@ -134,14 +146,31 @@ export interface OutstandingByReferrer {
   projects: Array<Omit<OutstandingProject, 'referrerName'>>
 }
 
-export function getNetReceivedSummary(): { netReceived: number } {
+type PaymentReportEvent = ReturnType<typeof listAllPaymentEvents>[number]
+
+export interface PaymentTotalsSummary {
+  totalReceived: number
+  totalRefunded: number
+  stamperFeesPaid: number
+  netReceived: number
+}
+
+export function getPaymentTotalsSummary(
+  events: PaymentReportEvent[] = listAllPaymentEvents()
+): PaymentTotalsSummary {
   let totalReceived = 0
   let totalRefunded = 0
-  for (const event of listAllPaymentEvents()) {
+  for (const event of events) {
     if (event.eventType === 'payment') totalReceived += event.amount
     else totalRefunded += event.amount
   }
-  return { netReceived: totalReceived - totalRefunded - getStamperFeesPaidTotal() }
+  const stamperFeesPaid = getStamperFeesPaidTotal()
+  return {
+    totalReceived,
+    totalRefunded,
+    stamperFeesPaid,
+    netReceived: totalReceived - totalRefunded - stamperFeesPaid
+  }
 }
 
 export function groupOutstandingByReferrer(projects: OutstandingProject[]): OutstandingByReferrer[] {
@@ -187,9 +216,14 @@ function getJalaliMonthKey(isoDate: string): string {
   return `${jalaliYear}-${String(jalaliMonth).padStart(2, '0')}`
 }
 
+function getLocalIsoDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export function getPaymentsAnalytics(): PaymentsAnalytics {
   const events = listAllPaymentEvents()
-  const today = getJalaliMonthKey(new Date().toISOString().slice(0, 10)).split('-').map(Number)
+  const totals = getPaymentTotalsSummary(events)
+  const today = getJalaliMonthKey(getLocalIsoDate(new Date())).split('-').map(Number)
   const months = Array.from({ length: 12 }, (_, index) => {
     let year = today[0]
     let month = today[1] - 11 + index
@@ -210,19 +244,27 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
   })
   const monthByKey = new Map(months.map((month) => [month.month, month]))
   const methodTotals = new Map<string, number>()
-  let totalReceived = 0
-  let totalRefunded = 0
   const yearlyTotals = new Map<number, number>()
+  const refundedProjects = new Map<string, PaymentsAnalytics['refundsByProject'][number]>()
 
   for (const event of events) {
     if (event.eventType === 'payment') {
-      totalReceived += event.amount
       methodTotals.set(
         event.paymentMethodName ?? 'بدون روش ثبت‌شده',
         (methodTotals.get(event.paymentMethodName ?? 'بدون روش ثبت‌شده') ?? 0) + event.amount
       )
     } else {
-      totalRefunded += event.amount
+      const refundedProject = refundedProjects.get(event.projectId) ?? {
+        projectId: event.projectId,
+        projectNumber: event.projectNumber,
+        projectName: event.projectName,
+        ownerName: event.ownerName,
+        totalRefunded: 0,
+        refundCount: 0
+      }
+      refundedProject.totalRefunded += event.amount
+      refundedProject.refundCount += 1
+      refundedProjects.set(event.projectId, refundedProject)
     }
 
     const monthKey = getJalaliMonthKey(event.eventDate)
@@ -237,7 +279,9 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
     yearlyTotals.set(year, (yearlyTotals.get(year) ?? 0) + (event.eventType === 'payment' ? event.amount : -event.amount))
   }
 
-  const stamperFeesPaid = getStamperFeesPaidTotal()
+  for (const fee of getStamperFeesPaidByYear()) {
+    yearlyTotals.set(fee.year, (yearlyTotals.get(fee.year) ?? 0) - fee.total)
+  }
   const projects = listProjects()
   const projectBalances = projects.map((project) => ({
     projectId: project.id,
@@ -254,10 +298,7 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
     .slice(0, 10)
 
   return {
-    totalReceived,
-    totalRefunded,
-    stamperFeesPaid,
-    netReceived: totalReceived - totalRefunded - stamperFeesPaid,
+    ...totals,
     projectBalance: projectBalances.reduce((total, project) => total + project.balance, 0),
     yearlyNetReceived: [...yearlyTotals]
       .map(([year, total]) => ({ year, total }))
@@ -268,7 +309,8 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
       .filter((item) => item.total > 0)
       .sort((a, b) => b.total - a.total),
     outstandingProjects,
-    outstandingByReferrer: groupOutstandingByReferrer(projectBalances.filter((project) => project.balance > 0))
+    outstandingByReferrer: groupOutstandingByReferrer(projectBalances.filter((project) => project.balance > 0)),
+    refundsByProject: [...refundedProjects.values()].sort((left, right) => right.totalRefunded - left.totalRefunded)
   }
 }
 

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { eq, isNull } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { getDatabase } from '../client'
 import { professionalFees, projects } from '../schema'
@@ -27,11 +27,12 @@ export function listAllProfessionalFees() {
     .select({
       feeType: professionalFees.feeType,
       amountPaid: professionalFees.amountPaid,
-      settled: professionalFees.settled
+      settledAt: professionalFees.settledAt,
+      updatedAt: professionalFees.updatedAt
     })
     .from(professionalFees)
     .innerJoin(projects, eq(professionalFees.projectId, projects.id))
-    .where(and(isNull(projects.deletedAt), eq(professionalFees.settled, true)))
+    .where(isNull(projects.deletedAt))
     .all()
 }
 

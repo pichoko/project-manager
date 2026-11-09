@@ -233,8 +233,9 @@ export interface DashboardData {
   archivedProjects: number
   totalContractAmount: number
   totalReceived: number
+  totalRefunded: number
+  stamperFeesPaid: number
   netReceived: number
-  netOfficeIncome: number
   totalBalance: number
   projectsWithBalanceCount: number
   projectsNeedingAttention: ProjectAttentionItem[]
@@ -281,6 +282,14 @@ export interface PaymentsAnalytics {
     balance: number
   }>
   outstandingByReferrer: OutstandingByReferrer[]
+  refundsByProject: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    totalRefunded: number
+    refundCount: number
+  }>
 }
 
 export interface OfficeExpenseRecord {
@@ -420,6 +429,7 @@ export interface ProjectManagerApi {
   deleteProject: (id: string) => Promise<ApiResult<null>>
   restoreProject: (id: string) => Promise<ApiResult<null>>
   listDeletedProjects: () => Promise<ApiResult<ProjectRecord[]>>
+  purgeArchivedProject: (id: string) => Promise<ApiResult<null>>
   purgeArchivedProjects: () => Promise<ApiResult<{ deletedCount: number }>>
   searchProjects: (query: string) => Promise<ApiResult<ProjectRecord[]>>
   setActiveTariffVersion: (id: string) => Promise<ApiResult<null>>

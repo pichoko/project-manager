@@ -58,44 +58,58 @@ export function listDeletedProjects() {
   return db.select().from(projects).where(isNotNull(projects.deletedAt)).all()
 }
 
-export function purgeArchivedProjects(): { deletedCount: number; attachmentPaths: string[] } {
+function permanentlyDeleteArchivedProjects(projectIds: string[]): {
+  deletedCount: number
+  attachmentPaths: string[]
+} {
+  if (projectIds.length === 0) return { deletedCount: 0, attachmentPaths: [] }
   const db = getDatabase()
-  const archivedProjects = db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(isNotNull(projects.deletedAt))
-    .all()
-  if (archivedProjects.length === 0) return { deletedCount: 0, attachmentPaths: [] }
-
-  const archivedProjectIds = db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(isNotNull(projects.deletedAt))
-  const attachmentPaths = db
-    .select({ filePath: attachments.filePath })
-    .from(attachments)
-    .where(inArray(attachments.projectId, archivedProjectIds))
-    .all()
-    .map((attachment) => attachment.filePath)
-
-  db.transaction((tx) => {
-    const projectIds = tx
+  return db.transaction((tx) => {
+    const archivedIds = tx
       .select({ id: projects.id })
       .from(projects)
-      .where(isNotNull(projects.deletedAt))
-    tx.delete(paymentInstallments).where(inArray(paymentInstallments.projectId, projectIds)).run()
-    tx.delete(reminders).where(inArray(reminders.projectId, projectIds)).run()
-    tx.delete(financialEvents).where(inArray(financialEvents.projectId, projectIds)).run()
-    tx.delete(professionalFees).where(inArray(professionalFees.projectId, projectIds)).run()
-    tx.delete(projectEvents).where(inArray(projectEvents.projectId, projectIds)).run()
-    tx.delete(notes).where(inArray(notes.projectId, projectIds)).run()
-    tx.delete(checklistItems).where(inArray(checklistItems.projectId, projectIds)).run()
-    tx.delete(timeline).where(inArray(timeline.projectId, projectIds)).run()
-    tx.delete(attachments).where(inArray(attachments.projectId, projectIds)).run()
-    tx.delete(projects).where(isNotNull(projects.deletedAt)).run()
-  })
+      .where(and(inArray(projects.id, projectIds), isNotNull(projects.deletedAt)))
+      .all()
+      .map((project) => project.id)
+    if (archivedIds.length === 0) return { deletedCount: 0, attachmentPaths: [] }
 
-  return { deletedCount: archivedProjects.length, attachmentPaths }
+    const attachmentPaths = tx
+      .select({ filePath: attachments.filePath })
+      .from(attachments)
+      .where(inArray(attachments.projectId, archivedIds))
+      .all()
+      .map((attachment) => attachment.filePath)
+
+    tx.delete(paymentInstallments).where(inArray(paymentInstallments.projectId, archivedIds)).run()
+    tx.delete(reminders).where(inArray(reminders.projectId, archivedIds)).run()
+    tx.delete(financialEvents).where(inArray(financialEvents.projectId, archivedIds)).run()
+    tx.delete(professionalFees).where(inArray(professionalFees.projectId, archivedIds)).run()
+    tx.delete(projectEvents).where(inArray(projectEvents.projectId, archivedIds)).run()
+    tx.delete(notes).where(inArray(notes.projectId, archivedIds)).run()
+    tx.delete(checklistItems).where(inArray(checklistItems.projectId, archivedIds)).run()
+    tx.delete(timeline).where(inArray(timeline.projectId, archivedIds)).run()
+    tx.delete(attachments).where(inArray(attachments.projectId, archivedIds)).run()
+    tx.delete(projects)
+      .where(and(inArray(projects.id, archivedIds), isNotNull(projects.deletedAt)))
+      .run()
+    return { deletedCount: archivedIds.length, attachmentPaths }
+  })
+}
+
+export function purgeArchivedProject(id: string): { deletedCount: number; attachmentPaths: string[] } {
+  const result = permanentlyDeleteArchivedProjects([id])
+  if (result.deletedCount === 0) throw new Error('فقط پروژه‌ی بایگانی‌شده را می‌توان برای همیشه حذف کرد.')
+  return result
+}
+
+export function purgeArchivedProjects(): { deletedCount: number; attachmentPaths: string[] } {
+  const archivedProjectIds = getDatabase()
+    .select({ id: projects.id })
+    .from(projects)
+    .where(isNotNull(projects.deletedAt))
+    .all()
+    .map((project) => project.id)
+  return permanentlyDeleteArchivedProjects(archivedProjectIds)
 }
 
 export function getProjectById(id: string) {

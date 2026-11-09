@@ -212,8 +212,8 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
         activeProjects: data.activeProjects,
         archivedProjects: data.archivedProjects,
         totalContractAmount: data.totalContractAmount,
+        totalReceived: data.totalReceived,
         netReceived: data.netReceived,
-        netOfficeIncome: data.netOfficeIncome,
         totalBalance: data.totalBalance,
         projectsWithBalanceCount: data.projectsWithBalanceCount,
         projectsNeedingAttention: data.projectsNeedingAttention.slice(0, 5),
@@ -243,6 +243,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
         yearlyNetReceived: data.yearlyNetReceived,
         monthly: data.monthly,
         paymentMethods: data.paymentMethods.slice(0, 8),
+        refundsByProject: data.refundsByProject,
         outstandingByReferrer: data.outstandingByReferrer.slice(0, 8).map((group) => ({
           referrerName: group.referrerName,
           balance: group.balance,

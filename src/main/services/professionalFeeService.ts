@@ -46,6 +46,39 @@ export function getStamperFeesPaidTotal(): number {
     .reduce((sum, fee) => sum + fee.amountPaid, 0)
 }
 
+function getLocalDatePart(value: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function getStamperFeesPaidByYear(): Array<{ year: number; total: number }> {
+  const totals = new Map<number, number>()
+  for (const fee of listAllProfessionalFees()) {
+    if (fee.feeType !== 'stamper' || fee.amountPaid <= 0) continue
+    const paidDate = getLocalDatePart(fee.settledAt ?? fee.updatedAt)
+    if (!paidDate) continue
+    const [year, month, day] = paidDate.split('-').map(Number)
+    if (!year || !month || !day) continue
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) continue
+    const jalaliYear = Number(
+      new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', timeZone: 'UTC' })
+        .formatToParts(date)
+        .find((part) => part.type === 'year')?.value
+    )
+    if (!Number.isSafeInteger(jalaliYear)) continue
+    totals.set(jalaliYear, (totals.get(jalaliYear) ?? 0) + fee.amountPaid)
+  }
+  return [...totals].map(([year, total]) => ({ year, total }))
+}
+
 export interface CreateProfessionalFeeRequest {
   projectId: string
   feeType: FeeType

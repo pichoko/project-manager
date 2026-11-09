@@ -21,11 +21,10 @@ import {
   X
 } from 'lucide-react'
 
-type DashboardDetailsType = 'active' | 'overdue' | 'today' | 'receivables' | 'referrers'
+type DashboardDetailsType = 'active' | 'overdue' | 'today' | 'receivables'
 
 interface DashboardDialogState {
   type: DashboardDetailsType
-  referrerName?: string
 }
 
 export function DashboardPage(): JSX.Element {
@@ -37,6 +36,7 @@ export function DashboardPage(): JSX.Element {
   const [completingReminderId, setCompletingReminderId] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [dialog, setDialog] = useState<DashboardDialogState | null>(null)
+  const [expandedReferrer, setExpandedReferrer] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -84,7 +84,7 @@ export function DashboardPage(): JSX.Element {
     undefined as DashboardData['projectsNeedingAttention'][number] | undefined
   )
   const latestProject = data?.recentProjects[0]
-  const dashboardReferrers = data?.outstandingByReferrer.slice(0, 6) ?? []
+  const dashboardReferrers = data?.outstandingByReferrer ?? []
 
   const todayFocus = overdueReminderCount > 0
     ? {
@@ -151,7 +151,7 @@ export function DashboardPage(): JSX.Element {
             <span dir="ltr" className="text-neutral-600">{todayIso}</span>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-neutral-50 sm:text-2xl">سلام، خوش اومدی</h1>
-          <p className="mt-1 text-xs text-neutral-500">نمای روزانه‌ی پروژه‌ها، پیگیری‌ها و وضعیت مالی</p>
+          <p className="mt-1 text-xs text-neutral-500">نمای روزانه‌ی پروژه‌ها و پیگیری‌ها؛ خالص دریافتی با مبنای یکسان صفحه‌ی پرداخت‌ها</p>
         </div>
         <div className="flex min-w-0 items-center gap-2">
           {latestProject && (
@@ -213,18 +213,10 @@ export function DashboardPage(): JSX.Element {
             <StatCard
               label="خالص دریافتی"
               value={formatToman(data.netReceived)}
-              detail="پس از کسر استرداد و پرداختی مهر"
+              detail={`${formatToman(data.totalReceived)} دریافتی − ${formatToman(data.totalRefunded)} استرداد − ${formatToman(data.stamperFeesPaid)} مهر`}
               icon={CircleDollarSign}
               accent="text-sky-300"
               iconTone="bg-sky-400/10"
-            />
-            <StatCard
-              label="درآمد خالص دفتر"
-              value={formatToman(data.netOfficeIncome)}
-              detail="پس از کسر دستمزد مهر"
-              icon={CircleDollarSign}
-              accent="text-emerald-300"
-              iconTone="bg-emerald-400/10"
             />
             <StatCard
               label="مطالبات باز"
@@ -350,8 +342,6 @@ export function DashboardPage(): JSX.Element {
                 title="مطالبات به تفکیک ارجاع‌دهنده"
                 description="جمع مانده و تعداد پروژه‌های هر ارجاع‌دهنده"
                 tone="text-amber-300"
-                action="نمایش همه"
-                onAction={() => setDialog({ type: 'referrers' })}
                 badge={data.outstandingByReferrer.length}
               />
               {dashboardReferrers.length === 0 ? (
@@ -359,19 +349,42 @@ export function DashboardPage(): JSX.Element {
               ) : (
                 <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
                   {dashboardReferrers.map((referrer) => (
-                    <button
-                      key={referrer.referrerName}
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={() => setDialog({ type: 'referrers', referrerName: referrer.referrerName })}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-right transition hover:border-amber-300/15 hover:bg-amber-300/[0.04]"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-xs font-medium text-neutral-200">{referrer.referrerName}</span>
-                        <span className="mt-1 block text-[10px] text-neutral-500">{referrer.projectCount.toLocaleString('fa-IR')} پروژه دارای مانده</span>
-                      </span>
-                      <span className="shrink-0 text-xs font-semibold text-amber-200">{formatToman(referrer.balance)}</span>
-                    </button>
+                    <article key={referrer.referrerName} className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.02]">
+                      <button
+                        type="button"
+                        aria-expanded={expandedReferrer === referrer.referrerName}
+                        onClick={() => setExpandedReferrer((current) =>
+                          current === referrer.referrerName ? null : referrer.referrerName
+                        )}
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-right transition hover:bg-amber-300/[0.04]"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-medium text-neutral-200">{referrer.referrerName}</span>
+                          <span className="mt-1 block text-[10px] text-neutral-500">{referrer.projectCount.toLocaleString('fa-IR')} پروژه دارای مانده</span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-amber-200">{formatToman(referrer.balance)}</span>
+                      </button>
+                      {expandedReferrer === referrer.referrerName && (
+                        <div className="space-y-1 border-t border-white/[0.06] p-2">
+                          {[...referrer.projects]
+                            .sort((left, right) => (right.createdAt ?? '').localeCompare(left.createdAt ?? ''))
+                            .map((project) => (
+                              <button
+                                key={project.projectId}
+                                type="button"
+                                onClick={() => navigate(`/projects/${project.projectId}`)}
+                                className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-right transition hover:bg-white/[0.04]"
+                              >
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[10px] text-neutral-200">{project.projectName || project.ownerName}</span>
+                                  <span className="mt-0.5 block text-[9px] text-neutral-500">پرونده‌ی {project.projectNumber}</span>
+                                </span>
+                                <span className="shrink-0 text-[10px] text-amber-200">{formatToman(project.balance)}</span>
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                    </article>
                   ))}
                 </div>
               )}
@@ -380,7 +393,7 @@ export function DashboardPage(): JSX.Element {
 
           {dialog && (
             <DashboardDetailsDialog
-              key={`${dialog.type}-${dialog.referrerName ?? ''}`}
+              key={dialog.type}
               dialog={dialog}
               data={data}
               todayIso={todayIso}
@@ -445,16 +458,13 @@ function DashboardDetailsDialog({
   onClose: () => void
   onOpenProject: (id: string) => void
 }): JSX.Element {
-  const [expandedReferrer, setExpandedReferrer] = useState(dialog.referrerName ?? null)
   const title = dialog.type === 'active'
     ? 'پروژه‌های فعال'
     : dialog.type === 'overdue'
       ? 'پروژه‌های دارای یادآور عقب‌افتاده'
       : dialog.type === 'today'
         ? 'پروژه‌های دارای موعد امروز'
-        : dialog.type === 'receivables'
-          ? 'پروژه‌های دارای مطالبات باز'
-          : 'مانده‌ی مطالبات به تفکیک ارجاع‌دهنده'
+        : 'پروژه‌های دارای مطالبات باز'
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -494,13 +504,6 @@ function DashboardDetailsDialog({
     return [...groups.values()].sort((left, right) => right.createdAt.localeCompare(left.createdAt))
   })()
 
-  const selectedReferrer = dialog.type === 'referrers' && dialog.referrerName
-    ? data.outstandingByReferrer.find((item) => item.referrerName === dialog.referrerName)
-    : null
-  const referrers = selectedReferrer
-    ? [selectedReferrer]
-    : data.outstandingByReferrer
-
   return (
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-3 py-[6vh] backdrop-blur-md sm:px-6"
@@ -522,9 +525,7 @@ function DashboardDetailsDialog({
                 ? 'پروژه‌ها از جدیدترین به قدیمی‌ترین مرتب شده‌اند؛ وضعیت فعلی هر پروژه کنار آن آمده است.'
                 : dialog.type === 'overdue' || dialog.type === 'today'
                   ? 'یادآورها بر اساس پروژه گروه‌بندی و از جدیدترین پروژه به قدیمی‌ترین مرتب شده‌اند.'
-                  : dialog.type === 'receivables'
-                    ? 'پروژه‌ها بر اساس تاریخ ثبت، از جدید به قدیم مرتب شده‌اند.'
-                    : 'جمع مانده و ریز پروژه‌های هر ارجاع‌دهنده را ببینید.'}
+                  : 'پروژه‌ها بر اساس تاریخ ثبت، از جدید به قدیم مرتب شده‌اند.'}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="بستن پنجره" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-neutral-400 transition hover:bg-white/[0.08] hover:text-white">
@@ -580,37 +581,6 @@ function DashboardDetailsDialog({
               )) : <EmptyState text="پروژه‌ی دارای مانده‌ای وجود ندارد." />
           )}
 
-          {dialog.type === 'referrers' && (
-            referrers.length ? referrers.map((referrer) => {
-              const expanded = expandedReferrer === referrer.referrerName || Boolean(dialog.referrerName)
-              return (
-                <article key={referrer.referrerName} className="overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.025]">
-                  <button type="button" aria-expanded={expanded} onClick={() => setExpandedReferrer(expanded ? null : referrer.referrerName)} className="flex w-full items-center justify-between gap-3 px-3 py-3 text-right transition hover:bg-white/[0.04]">
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-neutral-100">{referrer.referrerName}</span>
-                      <span className="mt-1 block text-[10px] text-neutral-500">{referrer.projectCount.toLocaleString('fa-IR')} پروژه‌ی دارای مانده</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-bold text-amber-200">{formatToman(referrer.balance)}</span>
-                  </button>
-                  {expanded && (
-                    <div className="space-y-1 border-t border-white/[0.06] p-2">
-                      {[...referrer.projects].sort((left, right) =>
-                        (right.createdAt ?? '').localeCompare(left.createdAt ?? '')
-                      ).map((project) => (
-                        <button key={project.projectId} type="button" onClick={() => onOpenProject(project.projectId)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-right hover:bg-white/[0.04]">
-                          <span className="min-w-0">
-                            <span className="block truncate text-[10px] text-neutral-200">{project.projectName || project.ownerName}</span>
-                            <span className="mt-0.5 block text-[9px] text-neutral-500">پرونده‌ی {project.projectNumber}</span>
-                          </span>
-                          <span className="shrink-0 text-[10px] text-amber-200">{formatToman(project.balance)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </article>
-              )
-            }) : <EmptyState text="مطالبه‌ی بازی برای ارجاع‌دهنده‌ها ثبت نشده است." />
-          )}
         </div>
       </section>
     </div>
@@ -639,8 +609,8 @@ function WidgetHeader({
   title: string
   description: string
   tone: string
-  action: string
-  onAction: () => void
+  action?: string
+  onAction?: () => void
   badge: number
 }): JSX.Element {
   return (
@@ -655,9 +625,11 @@ function WidgetHeader({
         </div>
         <span className="rounded-md bg-neutral-800 px-1.5 py-0.5 text-[9px] text-neutral-400">{badge.toLocaleString('fa-IR')}</span>
       </div>
-      <button type="button" onClick={onAction} className="flex-shrink-0 text-[10px] font-medium text-neutral-500 transition-colors hover:text-emerald-300">
-        {action}
-      </button>
+      {action && onAction && (
+        <button type="button" onClick={onAction} className="flex-shrink-0 text-[10px] font-medium text-neutral-500 transition-colors hover:text-emerald-300">
+          {action}
+        </button>
+      )}
     </header>
   )
 }

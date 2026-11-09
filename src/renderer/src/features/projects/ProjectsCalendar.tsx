@@ -20,9 +20,11 @@ function toIsoDate(year: number, month: number, day: number): string {
 
 export function ProjectsCalendar({
   projects,
+  archivedStatusId,
   onOpenProject
 }: {
   projects: ProjectRecord[]
+  archivedStatusId?: string
   onOpenProject: (id: string) => void
 }): JSX.Element {
   const today = todayAsIso()
@@ -34,13 +36,18 @@ export function ProjectsCalendar({
   const projectsByDate = useMemo(() => {
     const grouped = new Map<string, ProjectRecord[]>()
     for (const project of projects) {
-      const date = (project.statusDate || project.createdAt).slice(0, 10)
+      const date = project.statusDate
+        ? project.statusDate.slice(0, 10)
+        : project.statusId === archivedStatusId
+          ? null
+          : calendarDateFromCreation(project.createdAt)
+      if (!date) continue
       const group = grouped.get(date) ?? []
       group.push(project)
       grouped.set(date, group)
     }
     return grouped
-  }, [projects])
+  }, [projects, archivedStatusId])
 
   const monthStart = toGregorian(year, month, 1)
   const firstWeekday = (new Date(Date.UTC(monthStart.gy, monthStart.gm - 1, monthStart.gd)).getUTCDay() + 1) % 7
@@ -67,8 +74,8 @@ export function ProjectsCalendar({
   }
 
   return (
-    <div className="grid gap-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(260px,0.95fr)]">
-      <Card className="p-3 sm:p-4">
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(280px,1.15fr)]">
+      <Card className="p-2.5 sm:p-3">
         <div className="mb-3 flex items-center justify-between">
           <button
             type="button"
@@ -82,7 +89,7 @@ export function ProjectsCalendar({
             <h2 className="text-sm font-semibold text-neutral-100">
               {JALALI_MONTH_NAMES[month - 1]} {toPersian(year)}
             </h2>
-            <p className="mt-1 text-[10px] text-neutral-500">تاریخ آخرین تغییر وضعیت؛ در نبود آن، روز ثبت</p>
+            <p className="mt-1 text-[10px] text-neutral-500">تاریخ آخرین تغییر وضعیت؛ پروژه‌های بدون سابقه بر اساس روز ثبت</p>
           </div>
           <button
             type="button"
@@ -96,7 +103,7 @@ export function ProjectsCalendar({
 
         <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
           {weekdays.map((day, index) => (
-            <span key={`${day}-${index}`} className="py-1.5 text-center text-[10px] font-medium text-neutral-500">
+            <span key={`${day}-${index}`} className="py-1 text-center text-[10px] font-medium text-neutral-500">
               {day}
             </span>
           ))}
@@ -112,7 +119,7 @@ export function ProjectsCalendar({
                 aria-label={`${toPersian(day)}، ${count.toLocaleString('fa-IR')} پروژه`}
                 aria-pressed={selected}
                 onClick={() => setSelectedDate(date)}
-                className={`relative flex aspect-square min-h-8 flex-col items-center justify-center rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 ${
+                className={`relative flex aspect-square min-h-7 flex-col items-center justify-center rounded-md text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 ${
                   selected
                     ? 'bg-emerald-500 text-neutral-950'
                     : date === today
@@ -140,7 +147,7 @@ export function ProjectsCalendar({
         </div>
       </Card>
 
-      <Card className="min-h-[280px] p-3 sm:p-4">
+      <Card className="min-h-[220px] p-3">
         <div className="mb-3 flex items-center justify-between gap-3 border-b border-neutral-800 pb-2.5">
           <div>
             <div className="flex items-center gap-2">
@@ -158,17 +165,20 @@ export function ProjectsCalendar({
         ) : dayProjects.length === 0 ? (
           <p className="py-12 text-center text-sm text-neutral-500">پروژه‌ای در این روز ثبت نشده است.</p>
         ) : (
-          <ul className="max-h-[320px] space-y-1.5 overflow-y-auto pr-0.5">
+          <ul className="max-h-[260px] space-y-1 overflow-y-auto pr-0.5">
             {dayProjects.map((project) => (
               <li key={project.id}>
                 <button
                   type="button"
                   onClick={() => onOpenProject(project.id)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/45 px-3 py-2.5 text-right transition-colors hover:border-brand-400/30 hover:bg-neutral-800/50"
+                  className="flex w-full items-center justify-between gap-3 rounded-md border border-neutral-800 bg-neutral-950/45 px-2.5 py-2 text-right transition-colors hover:border-brand-400/30 hover:bg-neutral-800/50"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold text-emerald-300">{project.projectNumber}</span>
-                    <span className="mt-1 block truncate text-sm text-neutral-200">{project.quotaDeductorName || '—'}</span>
+                    <span className="mt-0.5 block truncate text-xs text-neutral-200">مالک: {project.ownerName}</span>
+                    {project.quotaDeductorName && (
+                      <span className="mt-0.5 block truncate text-[10px] text-neutral-500">کسر سهمیه: {project.quotaDeductorName}</span>
+                    )}
                   </span>
                   <ChevronLeft size={15} className="flex-shrink-0 text-neutral-600" />
                 </button>
@@ -179,4 +189,11 @@ export function ProjectsCalendar({
       </Card>
     </div>
   )
+}
+
+function calendarDateFromCreation(createdAt: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(createdAt)) return createdAt
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return null
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }

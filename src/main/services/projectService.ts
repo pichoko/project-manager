@@ -6,6 +6,7 @@ import { removeProjectAttachmentFiles } from './attachmentService'
 import {
   createProject as createProjectRecord,
   getProjectById,
+  purgeArchivedProject as purgeArchivedProjectRecord,
   listDeletedProjects as listDeletedProjectRecords,
   listProjects as listProjectRecords,
   purgeArchivedProjects as purgeArchivedProjectRecords,
@@ -37,6 +38,11 @@ export function purgeArchivedProjects(): number {
   const result = purgeArchivedProjectRecords()
   removeProjectAttachmentFiles(result.attachmentPaths)
   return result.deletedCount
+}
+
+export function purgeArchivedProject(projectId: string): void {
+  const result = purgeArchivedProjectRecord(projectId)
+  removeProjectAttachmentFiles(result.attachmentPaths)
 }
 
 export function getProject(id: string) {

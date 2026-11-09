@@ -7,6 +7,7 @@ import {
   getProjectStatusStageHistory,
   listDeletedProjects,
   listProjects,
+  purgeArchivedProject,
   purgeArchivedProjects,
   restoreProject,
   searchProjects,
@@ -192,6 +193,22 @@ export function registerProjectsIpc(): void {
     } catch (error) {
       console.error(error)
       return { ok: false, error: { code: 'DB_ERROR', message: 'پاک‌سازی بایگانی ناموفق بود.' } }
+    }
+  })
+
+  ipcMain.handle('projects:purgeArchivedOne', (_event, id: string) => {
+    try {
+      purgeArchivedProject(id)
+      return { ok: true }
+    } catch (error) {
+      console.error(error)
+      return {
+        ok: false,
+        error: {
+          code: 'PURGE_ARCHIVED_PROJECT_ERROR',
+          message: error instanceof Error ? error.message : 'حذف دائمی پروژه ناموفق بود.'
+        }
+      }
     }
   })
 
