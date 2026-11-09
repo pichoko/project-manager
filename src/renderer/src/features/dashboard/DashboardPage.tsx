@@ -170,8 +170,8 @@ export function DashboardPage(): JSX.Element {
         </Card>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5" aria-label="شاخص‌های کلیدی">
-            <Link to="/projects" aria-label="رفتن به فهرست همه‌ی پروژه‌ها" className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60">
+          <section className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-6 xl:grid-cols-5" aria-label="شاخص‌های کلیدی">
+            <Link to="/projects" aria-label="رفتن به فهرست همه‌ی پروژه‌ها" className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60 lg:col-span-2 xl:col-span-1">
               <StatCard
                 label="کل پروژه‌ها"
                 value={data.totalProjects.toLocaleString('fa-IR')}
@@ -182,7 +182,7 @@ export function DashboardPage(): JSX.Element {
                 interactive
               />
             </Link>
-            <button type="button" onClick={() => setDialog({ type: 'active' })} aria-haspopup="dialog" aria-label="نمایش همه‌ی پروژه‌های فعال" className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60">
+            <button type="button" onClick={() => setDialog({ type: 'active' })} aria-haspopup="dialog" aria-label="نمایش همه‌ی پروژه‌های فعال" className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60 lg:col-span-2 xl:col-span-1">
               <StatCard
                 label="پروژه‌های فعال"
                 value={data.activeProjects.toLocaleString('fa-IR')}
@@ -197,7 +197,7 @@ export function DashboardPage(): JSX.Element {
               <Link
                 to={`/projects/${latestProject.id}`}
                 aria-label={`باز کردن آخرین پروژه، ${latestProject.projectNumber}`}
-                className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60"
+                className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60 lg:col-span-2 xl:col-span-1"
               >
                 <StatCard
                   label="آخرین پروژه"
@@ -210,22 +210,26 @@ export function DashboardPage(): JSX.Element {
                 />
               </Link>
             )}
-            <StatCard
-              label="خالص دریافتی"
-              value={formatToman(data.netReceived)}
-              detail={`${formatToman(data.totalReceived)} دریافتی − ${formatToman(data.totalRefunded)} استرداد − ${formatToman(data.stamperFeesPaid)} مهر`}
-              icon={CircleDollarSign}
-              accent="text-sky-300"
-              iconTone="bg-sky-400/10"
-            />
-            <StatCard
-              label="مطالبات باز"
-              value={formatToman(data.totalBalance)}
-              detail="مانده‌ی قراردادها"
-              icon={WalletCards}
-              accent={data.totalBalance > 0 ? 'text-amber-300' : 'text-emerald-300'}
-              iconTone={data.totalBalance > 0 ? 'bg-amber-400/10' : 'bg-emerald-400/10'}
-            />
+            <div className="lg:col-span-3 xl:col-span-1">
+              <StatCard
+                label="خالص دریافتی"
+                value={formatToman(data.netReceived)}
+                detail={`${formatToman(data.totalReceived)} دریافتی − ${formatToman(data.totalRefunded)} استرداد − ${formatToman(data.stamperFeesPaid)} مهر`}
+                icon={CircleDollarSign}
+                accent="text-sky-300"
+                iconTone="bg-sky-400/10"
+              />
+            </div>
+            <div className="lg:col-span-3 xl:col-span-1">
+              <StatCard
+                label="مطالبات باز"
+                value={formatToman(data.totalBalance)}
+                detail="مانده‌ی قراردادها"
+                icon={WalletCards}
+                accent={data.totalBalance > 0 ? 'text-amber-300' : 'text-emerald-300'}
+                iconTone={data.totalBalance > 0 ? 'bg-amber-400/10' : 'bg-emerald-400/10'}
+              />
+            </div>
           </section>
 
           <section className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,0.8fr)_minmax(0,1.2fr)]" aria-label="برنامه‌ی امروز">
