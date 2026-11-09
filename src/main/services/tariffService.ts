@@ -46,7 +46,10 @@ export interface TariffCalculationInput {
   floorCount: number
   area: number
   tariffVersionId?: string
+  basis?: TariffCalculationBasis
 }
+
+export type TariffCalculationBasis = 'both' | 'floors' | 'area'
 
 export interface TariffCalculationResult {
   ok: true
@@ -71,6 +74,11 @@ export interface TariffCalculationError {
 export function calculateTariff(
   input: TariffCalculationInput
 ): TariffCalculationResult | TariffCalculationError {
+  const basis = input.basis ?? 'both'
+  if (!['both', 'floors', 'area'].includes(basis)) {
+    return { ok: false, message: 'مبنای محاسبه‌ی تعرفه معتبر نیست.' }
+  }
+
   const version = input.tariffVersionId
     ? listTariffVersions().find((v) => v.id === input.tariffVersionId)
     : getActiveTariffVersion()
@@ -81,33 +89,39 @@ export function calculateTariff(
 
   const rules = listTariffRules(version.id).filter((r) => r.discipline === input.discipline)
 
-  const floorMatchedRules = rules.filter(
-    (rule) =>
+  const matchedRules = rules.filter((rule) => {
+    const matchesFloors =
       input.floorCount >= rule.minFloors &&
       (rule.maxFloors == null || input.floorCount <= rule.maxFloors)
-  )
+    const matchesArea = input.area >= rule.minArea && (rule.maxArea == null || input.area <= rule.maxArea)
+    return (basis === 'area' || matchesFloors) && (basis === 'floors' || matchesArea)
+  })
 
-  if (floorMatchedRules.length === 0) {
+  if (matchedRules.length === 0) {
+    const criterion = basis === 'floors'
+      ? `${input.floorCount} سقف`
+      : basis === 'area'
+        ? `${input.area} متر مربع`
+        : `${input.floorCount} سقف و ${input.area} متر مربع`
     return {
       ok: false,
-      message: `برای ${input.floorCount} سقف، در تعرفه‌ی سال ${version.year} بازه‌ای تعریف نشده است.`
+      message: `برای مبنای ${criterion} در تعرفه‌ی سال ${version.year} بازه‌ای تعریف نشده است.`
     }
   }
 
-  const matched = floorMatchedRules
-    .filter((rule) => input.area >= rule.minArea && (rule.maxArea == null || input.area <= rule.maxArea))
-    .sort(
+  if (basis !== 'both' && matchedRules.length > 1) {
+    const criterion = basis === 'floors' ? 'تعداد سقف' : 'متراژ'
+    return {
+      ok: false,
+      message: `با مبنای ${criterion} چند بازه‌ی تعرفه برای این پروژه منطبق است. بازه‌های تعرفه را طوری اصلاح کنید که بر اساس این مبنا فقط یک قانون باقی بماند.`
+    }
+  }
+
+  const matched = matchedRules.sort(
       (left, right) =>
         right.minFloors - left.minFloors ||
         (left.maxFloors ?? Number.POSITIVE_INFINITY) - (right.maxFloors ?? Number.POSITIVE_INFINITY)
     )[0]
-
-  if (!matched) {
-    return {
-      ok: false,
-      message: `برای ${input.floorCount} سقف و ${input.area} متر مربع، در بازه‌ی طبقات تعرفه‌ی سال ${version.year} قانونی پیدا نشد.`
-    }
-  }
 
   return {
     ok: true,

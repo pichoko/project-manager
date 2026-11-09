@@ -291,3 +291,9 @@ CREATE UNIQUE INDEX \`projects_project_number_unique\`
   ON \`projects\` (\`project_number\`)
   WHERE \`deleted_at\` IS NULL;
 `
+
+// MIGRATION_12: مبنای محاسبه‌ی تعرفه‌ی انتخاب‌شده برای هر پروژه
+export const MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS = `
+ALTER TABLE \`projects\`
+  ADD COLUMN \`tariff_calculation_basis\` text NOT NULL DEFAULT 'both';
+`

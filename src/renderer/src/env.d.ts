@@ -41,6 +41,7 @@ export interface ProjectRecord {
   frameTypeId: string | null
   initialArea: number | null
   floorCount: number | null
+  tariffCalculationBasis?: 'both' | 'floors' | 'area'
   statusDate?: string | null
   quotaDeductorName: string | null
   quotaDeductionDate: string | null
@@ -146,6 +147,8 @@ export interface TariffCalculationData {
   tariffYear: number
   tariffVersionId: string
 }
+
+export type TariffCalculationBasis = 'both' | 'floors' | 'area'
 
 export interface TariffVersionRecord {
   id: string
@@ -388,6 +391,7 @@ export interface ProjectManagerApi {
     floorCount: number
     area: number
     tariffVersionId?: string
+    basis?: TariffCalculationBasis
   }) => Promise<ApiResult<TariffCalculationData>>
   listTariffVersions: () => Promise<ApiResult<TariffVersionRecord[]>>
   createTariffVersion: (input: {

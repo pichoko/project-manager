@@ -18,6 +18,7 @@ import type {
   FinancialSummary,
   ProjectRecord,
   SettingItem,
+  TariffCalculationBasis,
   TariffVersionRecord
 } from '@renderer/env'
 
@@ -82,6 +83,9 @@ export function FinancialTab({
   const [serverError, setServerError] = useState<string | null>(null)
   const [tariffNote, setTariffNote] = useState<string | null>(null)
   const [tariffError, setTariffError] = useState<string | null>(null)
+  const [tariffBasis, setTariffBasis] = useState<TariffCalculationBasis>(project.tariffCalculationBasis ?? 'both')
+  const [showTariffBasisOptions, setShowTariffBasisOptions] = useState(false)
+  const [calculatingBasis, setCalculatingBasis] = useState<TariffCalculationBasis | null>(null)
   const [calculating, setCalculating] = useState(false)
   const [activeFinanceView, setActiveFinanceView] = useState<FinancialView>('entry')
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -125,6 +129,8 @@ export function FinancialTab({
   }
 
   useEffect(() => {
+    setTariffBasis(project.tariffCalculationBasis ?? 'both')
+    setShowTariffBasisOptions(false)
     load()
     window.api.listSettings('paymentMethod').then((res) => {
       if (res.ok && res.data) {
@@ -157,9 +163,13 @@ export function FinancialTab({
     return () => window.removeEventListener('manageos:quick-payment', openQuickPayment)
   }, [setValue])
 
-  const handleAutoCalculate = async (): Promise<void> => {
+  const calculateEstimateByTariff = async (
+    basis: TariffCalculationBasis,
+    saveBasis = false
+  ): Promise<void> => {
     setTariffError(null)
     setTariffNote(null)
+    setShowTariffBasisOptions(false)
 
     if (!project.floorCount || !project.initialArea) {
       setTariffError('برای محاسبه‌ی خودکار، اول «تعداد طبقات» و «متراژ» رو در تب کلیات ثبت کنید.')
@@ -171,22 +181,41 @@ export function FinancialTab({
     }
 
     setCalculating(true)
-    const res = await window.api.calculateTariff({
-      discipline: 'civil',
-      floorCount: project.floorCount,
-      area: project.initialArea,
-      tariffVersionId: selectedTariffVersionId
-    })
-    setCalculating(false)
+    setCalculatingBasis(basis)
+    try {
+      if (saveBasis) {
+        const updateResponse = await window.api.updateProject(projectId, { tariffCalculationBasis: basis })
+        if (!updateResponse.ok) {
+          setTariffError(updateResponse.error?.message ?? 'ذخیره‌ی مبنای محاسبه برای این پروژه ناموفق بود.')
+          return
+        }
+        setTariffBasis(basis)
+      }
 
-    if (!res.ok || !res.data) {
-      setTariffError(res.error?.message ?? 'خطا در محاسبه‌ی تعرفه')
-      return
+      const response = await window.api.calculateTariff({
+        discipline: 'civil',
+        floorCount: project.floorCount,
+        area: project.initialArea,
+        tariffVersionId: selectedTariffVersionId,
+        basis
+      })
+
+      if (!response.ok || !response.data) {
+        setTariffError(response.error?.message ?? 'خطا در محاسبه‌ی تعرفه')
+        setShowTariffBasisOptions(response.error?.code === 'NO_TARIFF_RULE')
+        return
+      }
+
+      setValue('amount', String(response.data.amount))
+      setValue('description', response.data.ruleDescription)
+      setTariffNote(`${response.data.ruleDescription} = ${formatToman(response.data.amount)}`)
+      setShowTariffBasisOptions(false)
+    } catch (cause) {
+      setTariffError(cause instanceof Error ? cause.message : 'خطا در محاسبه‌ی تعرفه')
+    } finally {
+      setCalculating(false)
+      setCalculatingBasis(null)
     }
-
-    setValue('amount', String(res.data.amount))
-    setValue('description', res.data.ruleDescription)
-    setTariffNote(`${res.data.ruleDescription} = ${formatToman(res.data.amount)}`)
   }
 
   const saveFinancialEvent = async (values: EventFormValues, replaceEventId?: string): Promise<void> => {
@@ -387,7 +416,7 @@ export function FinancialTab({
                   <div className="mt-1.5">
                     <button
                       type="button"
-                      onClick={handleAutoCalculate}
+                      onClick={() => void calculateEstimateByTariff(tariffBasis)}
                       disabled={calculating}
                       className="text-xs text-emerald-400 hover:text-emerald-300 disabled:opacity-50"
                     >
@@ -398,6 +427,36 @@ export function FinancialTab({
                     )}
                     {tariffError && (
                       <p className="mt-1 text-[11px] text-amber-500">{tariffError}</p>
+                    )}
+                    {showTariffBasisOptions && (
+                      <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.045] p-3">
+                        <p className="text-xs font-semibold text-neutral-200">مبنای محاسبه‌ی این پروژه را انتخاب کنید</p>
+                        <p className="mt-1 text-[10px] leading-5 text-neutral-500">
+                          انتخاب شما برای همین پروژه ذخیره می‌شود. در مبنای «هر دو»، تعداد سقف و متراژ باید با یک بازه منطبق باشند.
+                        </p>
+                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          {([
+                            ['floors', 'تعداد سقف'],
+                            ['area', 'متراژ'],
+                            ['both', 'هر دو معیار']
+                          ] as const).map(([basis, label]) => (
+                            <button
+                              key={basis}
+                              type="button"
+                              disabled={calculating}
+                              aria-pressed={tariffBasis === basis}
+                              onClick={() => void calculateEstimateByTariff(basis, true)}
+                              className={`rounded-lg border px-2.5 py-2 text-[11px] transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                                tariffBasis === basis
+                                  ? 'border-amber-200/30 bg-amber-200/10 text-amber-100'
+                                  : 'border-neutral-700 bg-neutral-900/60 text-neutral-400 hover:border-amber-200/20 hover:text-neutral-200'
+                              }`}
+                            >
+                              {calculatingBasis === basis ? 'در حال محاسبه...' : label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}

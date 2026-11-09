@@ -27,6 +27,7 @@ export interface CreateProjectInput {
   folderPath?: string
   initialArea?: number
   floorCount?: number
+  tariffCalculationBasis?: 'both' | 'floors' | 'area'
   frameTypeId?: string
   description?: string
   statusId: string
@@ -138,6 +139,7 @@ export function createProject(input: CreateProjectInput): string {
       stageId: input.stageId,
       initialArea: input.initialArea ?? null,
       floorCount: input.floorCount ?? null,
+      tariffCalculationBasis: input.tariffCalculationBasis ?? 'both',
       frameTypeId: input.frameTypeId ?? null,
       description: input.description ?? null,
       createdAt: now,

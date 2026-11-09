@@ -16,7 +16,8 @@ import {
   MIGRATION_8_ADD_FOLDER_PATH,
   MIGRATION_9_ADD_PAYMENT_INSTALLMENTS,
   MIGRATION_10_ADD_PROJECT_TEMPLATES,
-  MIGRATION_11_PROJECT_NUMBER_UNIQUE_ACTIVE
+  MIGRATION_11_PROJECT_NUMBER_UNIQUE_ACTIVE,
+  MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS
 } from './migrations'
 
 let sqlite: Database.Database | null = null
@@ -128,6 +129,13 @@ export function getDatabase(): ReturnType<typeof drizzle<typeof schema>> {
   if (currentVersion < 11) {
     sqlite.exec(MIGRATION_11_PROJECT_NUMBER_UNIQUE_ACTIVE)
     sqlite.pragma('user_version = 11')
+  }
+
+  if (currentVersion < 12) {
+    if (!columnExists(sqlite, 'projects', 'tariff_calculation_basis')) {
+      sqlite.exec(MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS)
+    }
+    sqlite.pragma('user_version = 12')
   }
 
   dbInstance = drizzle(sqlite, { schema })

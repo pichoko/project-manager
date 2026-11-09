@@ -51,6 +51,7 @@ export const projects = sqliteTable(
     frameTypeId: text('frame_type_id').references(() => settings.id),
     initialArea: real('initial_area'),
     floorCount: integer('floor_count'), // تعداد سقف/طبقات - برای موتور تعرفه لازم است
+    tariffCalculationBasis: text('tariff_calculation_basis').notNull().default('both'),
     quotaDeductorName: text('quota_deductor_name'), // نام مهندس کسر سهمیه‌کننده
     quotaDeductionDate: text('quota_deduction_date'), // تاریخ کسر سهمیه
     checkerName: text('checker_name'), // نام چکر (متن آزاد، دیگه از تنظیمات نمیاد)
