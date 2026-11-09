@@ -387,10 +387,12 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
                 </Select>
               </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs text-neutral-400">چکر</label>
-              <Input {...register('checkerName')} placeholder="نام چکر" />
-            </div>
+            {isEditMode && (
+              <div>
+                <label className="mb-1 block text-xs text-neutral-400">چکر</label>
+                <Input {...register('checkerName')} placeholder="نام چکر" />
+              </div>
+            )}
           </div>
         </section>
         </>}

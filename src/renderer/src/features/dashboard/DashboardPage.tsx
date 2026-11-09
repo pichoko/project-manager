@@ -353,14 +353,23 @@ export function DashboardPage(): JSX.Element {
               ) : (
                 <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
                   {dashboardReferrers.map((referrer) => (
-                    <article key={referrer.referrerName} className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.02]">
+                    <article
+                      key={referrer.referrerName}
+                      className={`overflow-hidden rounded-xl border transition-colors ${
+                        expandedReferrer === referrer.referrerName
+                          ? 'border-amber-300/30 bg-amber-300/[0.07] shadow-inner shadow-amber-300/[0.04]'
+                          : 'border-white/[0.06] bg-white/[0.02]'
+                      }`}
+                    >
                       <button
                         type="button"
                         aria-expanded={expandedReferrer === referrer.referrerName}
                         onClick={() => setExpandedReferrer((current) =>
                           current === referrer.referrerName ? null : referrer.referrerName
                         )}
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-right transition hover:bg-amber-300/[0.04]"
+                        className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-right transition-colors ${
+                          expandedReferrer === referrer.referrerName ? 'bg-amber-300/[0.09]' : 'hover:bg-amber-300/[0.04]'
+                        }`}
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-medium text-neutral-200">{referrer.referrerName}</span>
@@ -369,7 +378,7 @@ export function DashboardPage(): JSX.Element {
                         <span className="shrink-0 text-xs font-semibold text-amber-200">{formatToman(referrer.balance)}</span>
                       </button>
                       {expandedReferrer === referrer.referrerName && (
-                        <div className="space-y-1 border-t border-white/[0.06] p-2">
+                        <div className="space-y-1 border-t border-amber-300/20 bg-amber-300/[0.035] p-2">
                           {[...referrer.projects]
                             .sort((left, right) => (right.createdAt ?? '').localeCompare(left.createdAt ?? ''))
                             .map((project) => (
@@ -377,7 +386,7 @@ export function DashboardPage(): JSX.Element {
                                 key={project.projectId}
                                 type="button"
                                 onClick={() => navigate(`/projects/${project.projectId}`)}
-                                className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-right transition hover:bg-white/[0.04]"
+                                className="flex w-full items-center justify-between gap-3 rounded-lg border border-amber-200/[0.06] bg-neutral-950/30 px-2 py-2 text-right transition hover:border-amber-200/20 hover:bg-amber-300/[0.08]"
                               >
                                 <span className="min-w-0">
                                   <span className="block truncate text-[10px] text-neutral-200">{project.projectName || project.ownerName}</span>
