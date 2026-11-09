@@ -154,23 +154,6 @@ export function DashboardPage(): JSX.Element {
           <p className="mt-1 text-xs text-neutral-500">نمای روزانه‌ی پروژه‌ها و پیگیری‌ها؛ خالص دریافتی با مبنای یکسان صفحه‌ی پرداخت‌ها</p>
         </div>
         <div className="flex min-w-0 items-center gap-2">
-          {latestProject && (
-            <Link
-              to={`/projects/${latestProject.id}`}
-              aria-label={`باز کردن آخرین پروژه، ${latestProject.projectNumber}`}
-              className="group hidden max-w-[220px] min-w-0 items-center gap-2 rounded-xl border border-brand-300/10 bg-brand-300/[0.04] px-2.5 py-2 transition hover:border-brand-300/25 hover:bg-brand-300/[0.08] sm:flex"
-            >
-              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-brand-300/10 text-brand-200">
-                <Clock3 size={14} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[9px] text-neutral-500">آخرین پروژه</span>
-                <span className="mt-0.5 block truncate text-[10px] font-semibold text-neutral-200 group-hover:text-brand-100">
-                  {latestProject.projectNumber} · {latestProject.projectName || latestProject.ownerName}
-                </span>
-              </span>
-            </Link>
-          )}
           <Button className="py-2" onClick={() => navigate('/projects/new')}>
             <Plus size={15} />
             پروژه‌ی جدید
@@ -210,6 +193,23 @@ export function DashboardPage(): JSX.Element {
                 interactive
               />
             </button>
+            {latestProject && (
+              <Link
+                to={`/projects/${latestProject.id}`}
+                aria-label={`باز کردن آخرین پروژه، ${latestProject.projectNumber}`}
+                className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60"
+              >
+                <StatCard
+                  label="آخرین پروژه"
+                  value={latestProject.projectNumber}
+                  detail={latestProject.projectName || latestProject.ownerName}
+                  icon={Clock3}
+                  accent="text-brand-200"
+                  iconTone="bg-brand-400/10"
+                  interactive
+                />
+              </Link>
+            )}
             <StatCard
               label="خالص دریافتی"
               value={formatToman(data.netReceived)}
@@ -228,7 +228,7 @@ export function DashboardPage(): JSX.Element {
             />
           </section>
 
-          <section className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(min-content,0.8fr)_minmax(220px,1.2fr)]" aria-label="برنامه‌ی امروز">
+          <section className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,0.8fr)_minmax(0,1.2fr)]" aria-label="برنامه‌ی امروز">
           <Card className="border-brand-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(52,211,153,0.07),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.82),rgba(10,13,20,0.88))] p-4 transition duration-200 hover:border-brand-300/20 animate-rise-in lg:col-start-1 lg:col-span-7 lg:row-start-1 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -336,7 +336,7 @@ export function DashboardPage(): JSX.Element {
               )}
             </Card>
 
-            <Card className="flex min-h-[220px] flex-col overflow-hidden border-amber-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.06),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.78),rgba(10,13,20,0.86))] p-0 transition duration-200 hover:border-amber-300/20 animate-rise-in lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-2">
+            <Card className="flex min-h-[220px] flex-col overflow-hidden border-amber-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.06),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.78),rgba(10,13,20,0.86))] p-0 transition duration-200 hover:border-amber-300/20 animate-rise-in lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-2 lg:h-full lg:min-h-0">
               <WidgetHeader
                 icon={HandCoins}
                 title="مطالبات به تفکیک ارجاع‌دهنده"
@@ -347,7 +347,7 @@ export function DashboardPage(): JSX.Element {
               {dashboardReferrers.length === 0 ? (
                 <EmptyState text="مطالبه‌ی بازی برای ارجاع‌دهنده‌ها ثبت نشده است." />
               ) : (
-                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
                   {dashboardReferrers.map((referrer) => (
                     <article key={referrer.referrerName} className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.02]">
                       <button

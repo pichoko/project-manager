@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { LoginLogoScene } from './LoginLogoScene'
 import { normalizePinDigits } from '@renderer/shared/pin'
 import { Button } from '@renderer/shared/ui/Button'
@@ -16,7 +16,6 @@ export function AccessGate({ checking = false, error, onRetry, onUnlock }: Acces
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [showPin, setShowPin] = useState(false)
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -43,85 +42,54 @@ export function AccessGate({ checking = false, error, onRetry, onUnlock }: Acces
   }
 
   return (
-    <main dir="rtl" className="relative isolate min-h-screen overflow-hidden bg-[#0a0d13] text-neutral-100">
+    <main dir="rtl" className="relative isolate min-h-screen overflow-hidden bg-[#08090b] text-neutral-100">
       <LoginLogoScene />
 
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-5 py-5 sm:px-10 lg:justify-start lg:px-16">
-        <section className="relative z-10 mx-auto w-full max-w-[440px] lg:mx-0">
-          <div className="relative overflow-hidden rounded-2xl border border-white/5 bg-[#111722] px-4 py-5 shadow-[0_12px_28px_rgba(0,0,0,0.24)] sm:px-6 sm:py-7">
-            <div className="absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-brand-200/35 to-transparent" />
-            {checking ? (
-              <div className="flex min-h-56 flex-col items-center justify-center gap-4">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-brand-300" />
-                <p role="status" className="text-sm text-neutral-400">در حال آماده‌سازی...</p>
-              </div>
-            ) : error ? (
-              <div className="space-y-4 py-8 text-center">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-300/30 bg-brand-400/10 text-brand-100 shadow-[0_0_0_1px_rgba(116,166,255,0.12),inset_0_1px_0_rgba(255,255,255,0.08)]">
-                  <LockKeyhole size={20} />
-                </span>
-                <p role="alert" className="text-sm leading-6 text-rose-200">{error}</p>
-                <Button type="button" className="w-full" onClick={onRetry}>
-                  تلاش دوباره <ArrowLeft size={15} />
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={(event) => void submit(event)}>
-                <div className="mb-7">
-                  <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-300/20 bg-brand-400/10 text-brand-100 shadow-[0_0_0_1px_rgba(116,166,255,0.12),inset_0_1px_0_rgba(255,255,255,0.12)]">
-                    <LockKeyhole size={18} />
-                  </span>
-                  <h1 className="text-xl font-semibold tracking-tight text-white">ورود به فضای کاری</h1>
-                </div>
-
-                <label className="relative block">
-                  <span className="sr-only">رمز ورود</span>
-                  <Input
-                    type={showPin ? 'text' : 'password'}
-                    inputMode="numeric"
-                    autoComplete="current-password"
-                    autoFocus
-                    dir="ltr"
-                    value={pin}
-                    onChange={(event) => {
-                      setPin(normalizePinDigits(event.target.value))
-                      setMessage(null)
-                    }}
-                    placeholder="رمز ورود"
-                    className="access-gate-input h-12 border-white/5 pl-11 text-center text-base tracking-[0.45em] placeholder:tracking-normal focus:border-brand-300/30 focus:ring-brand-300/15"
-                    aria-label="رمز ورود"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPin((visible) => !visible)}
-                    aria-label={showPin ? 'پنهان‌کردن رمز' : 'نمایش رمز'}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-neutral-500 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/50"
-                  >
-                    {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </label>
-
-                {message && <p role="alert" className="mt-3 text-center text-xs text-rose-300">{message}</p>}
-
-                <Button
-                  type="submit"
-                  className="mt-4 h-12 w-full border border-brand-400/20 bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-[0_12px_30px_rgba(77,134,255,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] transition duration-200 hover:-translate-y-0.5 hover:from-brand-400 hover:to-brand-500 active:translate-y-0 disabled:opacity-60"
-                  disabled={submitting || pin.length < 6}
-                >
-                  {submitting ? 'در حال بررسی...' : 'ورود'}
-                  <ArrowLeft size={16} />
-                </Button>
-
-                <div className="mt-5 flex items-center justify-center gap-2 text-[11px] text-neutral-500">
-                  <ShieldCheck size={14} className="text-brand-200" />
-                  ورود امن
-                </div>
-              </form>
-            )}
-          </div>
+      {checking ? (
+        <div role="status" aria-label="در حال آماده‌سازی" className="absolute bottom-10 left-1/2 z-10 h-7 w-7 -translate-x-1/2 animate-spin rounded-full border-2 border-white/15 border-t-rose-300" />
+      ) : error ? (
+        <section className="absolute bottom-8 left-1/2 z-10 w-[min(92vw,440px)] -translate-x-1/2 rounded-2xl border border-rose-200/15 bg-black/70 p-4 text-center shadow-2xl backdrop-blur-xl">
+          <p role="alert" className="text-sm leading-6 text-rose-100">{error}</p>
+          <Button type="button" className="mt-3 w-full" onClick={onRetry}>
+            تلاش دوباره <ArrowLeft size={15} />
+          </Button>
         </section>
-
-      </div>
+      ) : (
+        <form
+          onSubmit={(event) => void submit(event)}
+          className="absolute bottom-7 left-1/2 z-10 w-[min(92vw,360px)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)]"
+        >
+          {message && <p role="alert" className="mb-2 rounded-xl border border-rose-200/10 bg-black/75 px-3 py-2 text-center text-xs text-rose-200 backdrop-blur-xl">{message}</p>}
+          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#101114]/80 p-2 shadow-[0_18px_70px_rgba(0,0,0,0.65),0_0_40px_rgba(180,20,34,0.12)] backdrop-blur-2xl">
+            <label className="min-w-0 flex-1">
+              <span className="sr-only">رمز ورود</span>
+              <Input
+                type="password"
+                inputMode="numeric"
+                autoComplete="current-password"
+                autoFocus
+                dir="ltr"
+                value={pin}
+                onChange={(event) => {
+                  setPin(normalizePinDigits(event.target.value))
+                  setMessage(null)
+                }}
+                className="access-gate-input h-12 border-white/[0.07] bg-transparent text-center text-lg tracking-[0.55em] focus:border-rose-200/35 focus:ring-rose-200/15"
+                aria-label="رمز ورود"
+              />
+            </label>
+            <button
+              type="submit"
+              aria-label={submitting ? 'در حال بررسی رمز' : 'ورود'}
+              title="ورود"
+              disabled={submitting || pin.length < 6}
+              className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border border-rose-200/20 bg-gradient-to-br from-rose-500 to-red-800 text-white shadow-[0_6px_22px_rgba(195,22,38,0.3)] transition hover:from-rose-400 hover:to-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200/60 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ArrowLeft size={18} />
+            </button>
+          </div>
+        </form>
+      )}
     </main>
   )
 }

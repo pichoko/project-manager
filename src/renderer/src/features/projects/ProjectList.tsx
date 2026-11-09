@@ -28,15 +28,15 @@ function savedProjectColumns(): OptionalProjectColumn[] {
   try {
     const stored = JSON.parse(localStorage.getItem('manageOS.projects.columns') ?? 'null') as unknown
     if (!Array.isArray(stored)) {
-      localStorage.setItem('manageOS.projects.columns-version', '2')
+      localStorage.setItem('manageOS.projects.columns-version', '3')
       return DEFAULT_PROJECT_COLUMNS
     }
     const columns = [...new Set(stored.filter((id): id is OptionalProjectColumn =>
       OPTIONAL_PROJECT_COLUMNS.some((column) => column.id === id)
     ))]
-    if (localStorage.getItem('manageOS.projects.columns-version') !== '2') {
+    if (localStorage.getItem('manageOS.projects.columns-version') !== '3') {
       if (!columns.includes('description')) columns.push('description')
-      localStorage.setItem('manageOS.projects.columns-version', '2')
+      localStorage.setItem('manageOS.projects.columns-version', '3')
     }
     return columns
   } catch {
