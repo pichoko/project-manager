@@ -172,9 +172,22 @@ export function JalaliDateInput({
                 <ChevronRight size={17} />
               </button>
               <div className="flex flex-1 items-center justify-center gap-2">
-                <span className="text-sm font-semibold text-neutral-100">
-                  {JALALI_MONTH_NAMES[visibleMonth - 1]}
-                </span>
+                <label className="relative">
+                  <span className="sr-only">ماه شمسی</span>
+                  <select
+                    value={visibleMonth}
+                    onChange={(event) => setVisibleMonth(Number(event.target.value))}
+                    className="appearance-none rounded-lg border border-neutral-800 bg-neutral-950 py-1 pl-7 pr-2 text-sm font-semibold text-neutral-100 focus:border-brand-400 focus:outline-none"
+                  >
+                    {JALALI_MONTH_NAMES.map((month, index) => (
+                      <option key={month} value={index + 1}>{month}</option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={12}
+                    className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500"
+                  />
+                </label>
                 <label className="relative">
                   <span className="sr-only">سال شمسی</span>
                   <select

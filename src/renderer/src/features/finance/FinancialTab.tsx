@@ -9,6 +9,7 @@ import { Select } from '@renderer/shared/ui/Select'
 import { AmountInput } from '@renderer/shared/ui/AmountInput'
 import { DualDate } from '@renderer/shared/ui/DualDate'
 import { JalaliDateInput } from '@renderer/shared/ui/JalaliDateInput'
+import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
 import { formatToman } from '@renderer/shared/format'
 import { todayAsIso } from '@renderer/shared/jalali'
 import { ProfessionalFeesSection } from './ProfessionalFeesSection'
@@ -167,9 +168,9 @@ export function FinancialTab({
     basis: TariffCalculationBasis,
     saveBasis = false
   ): Promise<void> => {
+    setTariffBasis(basis)
     setTariffError(null)
     setTariffNote(null)
-    setShowTariffBasisOptions(false)
 
     if (
       project.initialArea == null ||
@@ -181,10 +182,12 @@ export function FinancialTab({
           ? 'برای محاسبه بر مبنای متراژ، ابتدا متراژ معتبر را در تب کلیات ثبت کنید.'
           : 'برای این مبنا، ابتدا تعداد سقف و متراژ معتبر را در تب کلیات ثبت کنید.'
       )
+      setShowTariffBasisOptions(true)
       return
     }
     if (!selectedTariffVersionId) {
       setTariffError('هیچ نسخه‌ی تعرفه‌ای در تنظیمات ثبت نشده است.')
+      setShowTariffBasisOptions(true)
       return
     }
 
@@ -195,6 +198,7 @@ export function FinancialTab({
         const updateResponse = await window.api.updateProject(projectId, { tariffCalculationBasis: basis })
         if (!updateResponse.ok) {
           setTariffError(updateResponse.error?.message ?? 'ذخیره‌ی مبنای محاسبه برای این پروژه ناموفق بود.')
+          setShowTariffBasisOptions(true)
           return
         }
         setTariffBasis(basis)
@@ -210,7 +214,7 @@ export function FinancialTab({
 
       if (!response.ok || !response.data) {
         setTariffError(response.error?.message ?? 'خطا در محاسبه‌ی تعرفه')
-        setShowTariffBasisOptions(response.error?.code === 'NO_TARIFF_RULE')
+        setShowTariffBasisOptions(true)
         return
       }
 
@@ -220,6 +224,7 @@ export function FinancialTab({
       setShowTariffBasisOptions(false)
     } catch (cause) {
       setTariffError(cause instanceof Error ? cause.message : 'خطا در محاسبه‌ی تعرفه')
+      setShowTariffBasisOptions(true)
     } finally {
       setCalculating(false)
       setCalculatingBasis(null)
@@ -437,12 +442,13 @@ export function FinancialTab({
                       <p className="mt-1 text-[11px] text-amber-500">{tariffError}</p>
                     )}
                     {showTariffBasisOptions && (
-                      <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.045] p-3">
-                        <p className="text-xs font-semibold text-neutral-200">مبنای محاسبه‌ی این پروژه را انتخاب کنید</p>
-                        <p className="mt-1 text-[10px] leading-5 text-neutral-500">
-                          انتخاب شما برای همین پروژه ذخیره می‌شود. در مبنای «هر دو»، تعداد سقف و متراژ باید با یک بازه منطبق باشند.
-                        </p>
-                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <InlineQuestion
+                        title="مبنای محاسبه‌ی این پروژه را انتخاب کنید"
+                        description={calculating
+                          ? `در حال بررسی تعرفه با مبنای ${calculatingBasis === 'floors' ? 'تعداد سقف' : calculatingBasis === 'area' ? 'متراژ' : 'هر دو معیار'}...`
+                          : 'انتخاب شما برای همین پروژه ذخیره می‌شود. در مبنای «هر دو»، تعداد سقف و متراژ باید با یک بازه منطبق باشند.'}
+                      >
+                        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
                           {([
                             ['floors', 'تعداد سقف'],
                             ['area', 'متراژ'],
@@ -464,7 +470,7 @@ export function FinancialTab({
                             </button>
                           ))}
                         </div>
-                      </div>
+                      </InlineQuestion>
                     )}
                   </div>
                 )}
@@ -503,14 +509,10 @@ export function FinancialTab({
           </div>
 
           {pendingDuplicate && (
-            <div role="alertdialog" aria-labelledby="duplicate-financial-title" className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
-              <h3 id="duplicate-financial-title" className="text-sm font-semibold text-amber-100">
-                {EVENT_TYPE_LABELS[pendingDuplicate.eventType]} قبلی وجود دارد
-              </h3>
-              <p className="mt-1 text-xs leading-5 text-neutral-400">
-                {pendingDuplicate.count.toLocaleString('fa-IR')} مورد از این نوع ثبت شده است. می‌توانید آخرین مورد را جایگزین کنید یا این مورد را جداگانه ثبت کنید.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+            <InlineQuestion
+              title={`${EVENT_TYPE_LABELS[pendingDuplicate.eventType]} قبلی وجود دارد`}
+              description={`${pendingDuplicate.count.toLocaleString('fa-IR')} مورد از این نوع ثبت شده است. می‌توانید آخرین مورد را جایگزین کنید یا این مورد را جداگانه ثبت کنید.`}
+            >
                 <Button type="button" disabled={savingEvent} onClick={() => void resolveDuplicate(true)}>
                   جایگزینی آخرین مورد
                 </Button>
@@ -520,8 +522,7 @@ export function FinancialTab({
                 <Button type="button" variant="ghost" disabled={savingEvent} onClick={() => setPendingDuplicate(null)}>
                   انصراف
                 </Button>
-              </div>
-            </div>
+            </InlineQuestion>
           )}
 
           {serverError && <p className="text-sm text-red-400">{serverError}</p>}

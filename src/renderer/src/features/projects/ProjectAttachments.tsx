@@ -3,6 +3,7 @@ import { Download, FilePlus2, FileText, Trash2 } from 'lucide-react'
 import { Button } from '@renderer/shared/ui/Button'
 import { Card } from '@renderer/shared/ui/Card'
 import { DualDate } from '@renderer/shared/ui/DualDate'
+import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
 import type { ProjectAttachmentRecord } from '@renderer/env'
 
 function formatSize(bytes: number | null): string {
@@ -16,6 +17,7 @@ export function ProjectAttachments({ projectId }: { projectId: string }): JSX.El
   const [items, setItems] = useState<ProjectAttachmentRecord[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<ProjectAttachmentRecord | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -62,13 +64,13 @@ export function ProjectAttachments({ projectId }: { projectId: string }): JSX.El
   }
 
   const removeFile = async (item: ProjectAttachmentRecord): Promise<void> => {
-    if (!confirm(`فایل «${item.fileName}» از پیوست‌های پروژه حذف شود؟`)) return
     try {
       const response = await window.api.deleteProjectAttachment(item.id)
       if (!response.ok) {
         setError(response.error?.message ?? 'حذف فایل ناموفق بود.')
         return
       }
+      setPendingDelete(null)
       await load()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'حذف فایل ناموفق بود.')
@@ -91,6 +93,20 @@ export function ProjectAttachments({ projectId }: { projectId: string }): JSX.El
         </Button>
       </div>
       {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+      {pendingDelete && (
+        <InlineQuestion
+          title="حذف فایل پیوست؟"
+          description={`فایل «${pendingDelete.fileName}» از پیوست‌های پروژه حذف شود؟`}
+          tone="red"
+        >
+          <Button type="button" variant="danger" onClick={() => void removeFile(pendingDelete)}>
+            حذف فایل
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>
+            انصراف
+          </Button>
+        </InlineQuestion>
+      )}
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-neutral-800 py-7 text-center text-xs text-neutral-500">هنوز فایلی به این پرونده پیوست نشده است.</p>
       ) : (
@@ -112,7 +128,7 @@ export function ProjectAttachments({ projectId }: { projectId: string }): JSX.El
                 <button type="button" onClick={() => void openFile(item)} title="باز کردن فایل" className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-800 hover:text-emerald-300">
                   <Download size={15} />
                 </button>
-                <button type="button" onClick={() => void removeFile(item)} title="حذف فایل" className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-red-400/10 hover:text-red-300">
+                <button type="button" onClick={() => setPendingDelete(item)} title="حذف فایل" className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-red-400/10 hover:text-red-300">
                   <Trash2 size={15} />
                 </button>
               </div>

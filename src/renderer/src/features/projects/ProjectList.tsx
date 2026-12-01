@@ -3,6 +3,7 @@ import { AlertCircle, ArchiveRestore, ArrowLeft, CalendarDays, Columns3, FolderP
 import { Button } from '@renderer/shared/ui/Button'
 import { Input } from '@renderer/shared/ui/Input'
 import { CollapsibleSection } from '@renderer/shared/ui/CollapsibleSection'
+import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
 import type { ProjectRecord, SettingItem } from '@renderer/env'
 import { ProjectsCalendar } from './ProjectsCalendar'
 import { ProjectCsvImport } from './ProjectCsvImport'
@@ -70,6 +71,8 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
   const [showDeleted, setShowDeleted] = useState(false)
   const [purgingArchive, setPurgingArchive] = useState(false)
   const [purgingProjectId, setPurgingProjectId] = useState<string | null>(null)
+  const [confirmPurgeArchive, setConfirmPurgeArchive] = useState(false)
+  const [confirmPurgeProjectId, setConfirmPurgeProjectId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<ProjectView>(savedView)
   const [projectOrder, setProjectOrder] = useState<ProjectOrder>(() => {
@@ -232,12 +235,8 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
   }
 
   const handlePurgeArchive = async (): Promise<void> => {
-    const confirmed = window.confirm(
-      `تمام ${projects.length.toLocaleString('fa-IR')} پروژه‌ی بایگانی‌شده و اطلاعات وابسته، از جمله پیوست‌ها، برای همیشه حذف شوند؟ این کار قابل بازگشت نیست.`
-    )
-    if (!confirmed) return
-
     setPurgingArchive(true)
+    setConfirmPurgeArchive(false)
     setError(null)
     try {
       const response = await window.api.purgeArchivedProjects()
@@ -254,12 +253,8 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
   }
 
   const handlePurgeProject = async (project: ProjectRecord): Promise<void> => {
-    const confirmed = window.confirm(
-      `پرونده‌ی ${project.projectNumber} و تمام اطلاعات وابسته، از جمله پرداخت‌ها، یادداشت‌ها و پیوست‌ها، برای همیشه حذف شود؟ این کار قابل بازگشت نیست.`
-    )
-    if (!confirmed) return
-
     setPurgingProjectId(project.id)
+    setConfirmPurgeProjectId(null)
     setError(null)
     try {
       const response = await window.api.purgeArchivedProject(project.id)
@@ -378,6 +373,9 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
     }))
   ]
   const tableColumns = rowDensity === 'compact' && !showDeleted ? COMPACT_PROJECT_COLUMNS : visibleColumns
+  const pendingPurgeProject = confirmPurgeProjectId
+    ? projects.find((project) => project.id === confirmPurgeProjectId)
+    : undefined
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -561,7 +559,10 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                 {showDeleted ? 'بازگشت به پروژه‌ها' : 'بایگانی'}
               </Button>
               {showDeleted && projects.length > 0 && (
-                <Button variant="danger" onClick={() => void handlePurgeArchive()} disabled={purgingArchive}>
+                <Button variant="danger" onClick={() => {
+                  setConfirmPurgeArchive(true)
+                  setConfirmPurgeProjectId(null)
+                }} disabled={purgingArchive}>
                   <Trash2 size={15} />
                   {purgingArchive ? 'در حال پاک‌سازی...' : 'پاک کردن بایگانی'}
                 </Button>
@@ -573,6 +574,35 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
             <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 px-4 py-3 text-sm text-red-300">
               {error}
             </p>
+          )}
+
+          {confirmPurgeArchive && (
+            <InlineQuestion
+              title="پاک‌کردن دائمی بایگانی؟"
+              description={`تمام ${projects.length.toLocaleString('fa-IR')} پروژه‌ی بایگانی‌شده و اطلاعات وابسته، از جمله پیوست‌ها، برای همیشه حذف می‌شوند. این کار قابل بازگشت نیست.`}
+              tone="red"
+            >
+              <Button type="button" variant="danger" onClick={() => void handlePurgeArchive()} disabled={purgingArchive}>
+                {purgingArchive ? 'در حال پاک‌سازی...' : 'تأیید حذف دائمی'}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setConfirmPurgeArchive(false)} disabled={purgingArchive}>
+                انصراف
+              </Button>
+            </InlineQuestion>
+          )}
+          {pendingPurgeProject && (
+            <InlineQuestion
+              title="حذف دائمی پرونده؟"
+              description={`پرونده‌ی ${pendingPurgeProject.projectNumber} و تمام اطلاعات وابسته، از جمله پرداخت‌ها، یادداشت‌ها و پیوست‌ها، برای همیشه حذف می‌شود. این کار قابل بازگشت نیست.`}
+              tone="red"
+            >
+              <Button type="button" variant="danger" onClick={() => void handlePurgeProject(pendingPurgeProject)} disabled={purgingProjectId !== null}>
+                {purgingProjectId === pendingPurgeProject.id ? 'در حال حذف...' : 'تأیید حذف دائمی'}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setConfirmPurgeProjectId(null)} disabled={purgingProjectId !== null}>
+                انصراف
+              </Button>
+            </InlineQuestion>
           )}
 
           {loading || attentionLoading ? (
@@ -782,7 +812,8 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation()
-                            void handlePurgeProject(p)
+                            setConfirmPurgeProjectId(p.id)
+                            setConfirmPurgeArchive(false)
                           }}
                           disabled={purgingProjectId === p.id || purgingArchive}
                           className="mr-1 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-50"

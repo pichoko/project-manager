@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Card } from '@renderer/shared/ui/Card'
 import { Button } from '@renderer/shared/ui/Button'
 import { DualDate } from '@renderer/shared/ui/DualDate'
+import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
 import type { BackupFileInfo } from '@renderer/env'
 import { Check, DatabaseBackup, ShieldAlert, Trash2, X } from 'lucide-react'
 
@@ -20,6 +21,7 @@ export function BackupSettingsSection(): JSX.Element {
   const [resetDialogOpen, setResetDialogOpen] = useState(false)
   const [backupBeforeReset, setBackupBeforeReset] = useState(true)
   const [resetComplete, setResetComplete] = useState(false)
+  const [pendingRestore, setPendingRestore] = useState<{ kind: 'file' } | { kind: 'auto'; fileName: string } | null>(null)
 
   const load = (): void => {
     window.api.listBackups().then((res) => {
@@ -64,12 +66,7 @@ export function BackupSettingsSection(): JSX.Element {
   }
 
   const handleRestoreFromFile = async (): Promise<void> => {
-    if (
-      !confirm(
-        'بازیابی از یک فایل بک‌آپ، اطلاعات فعلی رو جایگزین می‌کنه (یک بک‌آپ ایمنی از وضعیت فعلی هم خودکار گرفته می‌شه). ادامه می‌دید؟'
-      )
-    )
-      return
+    setPendingRestore(null)
     setBusy(true)
     setMessage(null)
     setError(false)
@@ -84,7 +81,7 @@ export function BackupSettingsSection(): JSX.Element {
   }
 
   const handleRestoreAuto = async (fileName: string): Promise<void> => {
-    if (!confirm(`بازیابی از «${fileName}» انجام بشه؟ اطلاعات فعلی جایگزین می‌شه.`)) return
+    setPendingRestore(null)
     setBusy(true)
     setMessage(null)
     setError(false)
@@ -137,7 +134,7 @@ export function BackupSettingsSection(): JSX.Element {
         <Button variant="secondary" onClick={() => window.api.openBackupsFolder()}>
           نمایش پوشه‌ی بک‌آپ‌ها
         </Button>
-        <Button variant="danger" onClick={handleRestoreFromFile} disabled={busy}>
+        <Button variant="danger" onClick={() => setPendingRestore({ kind: 'file' })} disabled={busy}>
           بازیابی از فایل...
         </Button>
         <Button variant="danger" onClick={() => {
@@ -152,6 +149,30 @@ export function BackupSettingsSection(): JSX.Element {
       </div>
 
       {message && <p role={error ? 'alert' : 'status'} className={`text-xs ${error ? 'text-red-300' : 'text-emerald-300'}`}>{message}</p>}
+
+      {pendingRestore && (
+        <InlineQuestion
+          title={pendingRestore.kind === 'file' ? 'بازیابی از فایل بک‌آپ؟' : 'بازیابی این نسخه؟'}
+          description={pendingRestore.kind === 'file'
+            ? 'اطلاعات فعلی با نسخه‌ی بک‌آپ جایگزین می‌شود؛ پیش از آن یک بک‌آپ ایمنی از وضعیت فعلی گرفته خواهد شد.'
+            : `اطلاعات فعلی با نسخه‌ی «${pendingRestore.fileName}» جایگزین می‌شود.`}
+          tone="red"
+        >
+          <Button
+            type="button"
+            variant="danger"
+            disabled={busy}
+            onClick={() => void (pendingRestore.kind === 'file'
+              ? handleRestoreFromFile()
+              : handleRestoreAuto(pendingRestore.fileName))}
+          >
+            {busy ? 'در حال بازیابی...' : 'تأیید و بازیابی'}
+          </Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => setPendingRestore(null)}>
+            انصراف
+          </Button>
+        </InlineQuestion>
+      )}
 
       <div>
         <h4 className="mb-2 text-xs font-bold text-neutral-400">بک‌آپ‌های اخیر</h4>
@@ -168,7 +189,7 @@ export function BackupSettingsSection(): JSX.Element {
                   <DualDate date={b.createdAt.slice(0, 10)} /> · {formatSize(b.sizeBytes)}
                 </span>
                 <button
-                  onClick={() => handleRestoreAuto(b.fileName)}
+                  onClick={() => setPendingRestore({ kind: 'auto', fileName: b.fileName })}
                   className="text-emerald-400 hover:text-emerald-300"
                 >
                   بازیابی

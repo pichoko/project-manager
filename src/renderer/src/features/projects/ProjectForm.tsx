@@ -7,6 +7,7 @@ import { Button } from '@renderer/shared/ui/Button'
 import { Input } from '@renderer/shared/ui/Input'
 import { Select } from '@renderer/shared/ui/Select'
 import { Card } from '@renderer/shared/ui/Card'
+import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
 import { ArrowLeft, FolderOpen, MapPinned, Save, Trash2, UserRound, Wrench, X } from 'lucide-react'
 import type { ProjectRecord, ProjectTemplateRecord, SettingItem } from '@renderer/env'
 
@@ -45,6 +46,7 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
   const [pathSelectionType, setPathSelectionType] = useState<'file' | 'folder'>('file')
   const [templates, setTemplates] = useState<ProjectTemplateRecord[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [pendingDeleteTemplateId, setPendingDeleteTemplateId] = useState<string | null>(null)
   const [templateError, setTemplateError] = useState<string | null>(null)
   const [activeStep, setActiveStep] = useState(0)
   const formSteps = [
@@ -114,7 +116,7 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
 
   const handleDeleteTemplate = async (): Promise<void> => {
     const template = templates.find((item) => item.id === selectedTemplateId)
-    if (!template || !confirm(`قالب «${template.name}» حذف شود؟`)) return
+    if (!template) return
     try {
       const response = await window.api.deleteProjectTemplate(template.id)
       if (!response.ok) {
@@ -123,6 +125,7 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
       }
       setTemplates((current) => current.filter((item) => item.id !== template.id))
       setSelectedTemplateId('')
+      setPendingDeleteTemplateId(null)
     } catch (cause) {
       setTemplateError(cause instanceof Error ? cause.message : 'حذف قالب ناموفق بود.')
     }
@@ -282,11 +285,21 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
               {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
             </Select>
             {selectedTemplateId && (
-              <Button type="button" variant="danger" className="px-3" onClick={() => void handleDeleteTemplate()} aria-label="حذف قالب انتخاب‌شده">
+              <Button type="button" variant="danger" className="px-3" onClick={() => setPendingDeleteTemplateId(selectedTemplateId)} aria-label="حذف قالب انتخاب‌شده">
                 <Trash2 size={15} />
               </Button>
             )}
           </div>
+          {pendingDeleteTemplateId === selectedTemplateId && (
+            <InlineQuestion
+              title="حذف قالب؟"
+              description={`قالب «${templates.find((item) => item.id === selectedTemplateId)?.name ?? ''}» حذف شود؟`}
+              tone="red"
+            >
+              <Button type="button" variant="danger" onClick={() => void handleDeleteTemplate()}>حذف قالب</Button>
+              <Button type="button" variant="secondary" onClick={() => setPendingDeleteTemplateId(null)}>انصراف</Button>
+            </InlineQuestion>
+          )}
           {templateError && <p role="alert" className="text-xs text-red-300">{templateError}</p>}
         </Card>
       )}
