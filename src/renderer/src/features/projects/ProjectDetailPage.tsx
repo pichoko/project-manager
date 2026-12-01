@@ -208,7 +208,7 @@ export function ProjectDetailPage(): JSX.Element {
           </span>
           <div>
             <h2 className="text-sm font-semibold text-neutral-100">خلاصه‌ی مالی پروژه</h2>
-            <p className="mt-1 text-xs text-neutral-500">با ثبت پرداخت یا تغییر دستمزد، ارقام این بخش به‌روز می‌شوند.</p>
+            <p className="mt-1 text-xs text-neutral-500">تخفیف مؤثر با افزایش پرداخت‌ها خودکار تعدیل می‌شود تا مانده‌ی قرارداد منفی نشود.</p>
           </div>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -220,6 +220,11 @@ export function ProjectDetailPage(): JSX.Element {
           <MetricCard
             label="تخفیف"
             value={financial ? formatToman(financial.discountTotal) : '—'}
+            detail={financial
+              ? financial.discountAdjustment > 0
+                ? `ثبت اولیه ${formatToman(financial.recordedDiscountTotal)} · ${formatToman(financial.discountAdjustment)} تعدیل خودکار`
+                : 'مبلغ محاسبه‌شده از رویدادهای تخفیف'
+              : undefined}
             accentClassName="text-amber-300"
           />
           <MetricCard

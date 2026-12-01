@@ -134,6 +134,8 @@ export interface ProjectAttachmentRecord {
 export interface FinancialSummary {
   estimateTotal: number
   discountTotal: number
+  recordedDiscountTotal: number
+  discountAdjustment: number
   contractAmount: number
   totalPayments: number
   balance: number

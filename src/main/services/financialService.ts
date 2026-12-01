@@ -29,6 +29,8 @@ const EVENT_TITLES: Record<FinancialEventType, string> = {
 export interface FinancialSummary {
   estimateTotal: number
   discountTotal: number
+  recordedDiscountTotal: number
+  discountAdjustment: number
   contractAmount: number
   totalPayments: number
   balance: number
@@ -70,14 +72,20 @@ export function computeFinancialSummary(projectId: string): FinancialSummary {
     }
   }
 
-  const contractAmount = estimateTotal - discountTotal
+  const recordedDiscountTotal = discountTotal
+  const maximumDiscount = Math.max(0, Math.min(estimateTotal, estimateTotal - totalPayments))
+  discountTotal = Math.min(recordedDiscountTotal, maximumDiscount)
+  const discountAdjustment = recordedDiscountTotal - discountTotal
+  const contractAmount = Math.max(0, estimateTotal - discountTotal)
   const stamperFeeTotal = getStamperFeeTotal(projectId)
   return {
     estimateTotal,
     discountTotal,
+    recordedDiscountTotal,
+    discountAdjustment,
     contractAmount,
     totalPayments,
-    balance: contractAmount - totalPayments,
+    balance: Math.max(0, contractAmount - totalPayments),
     stamperFeeTotal,
     netOfficeShare: contractAmount - stamperFeeTotal
   }
