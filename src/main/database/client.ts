@@ -17,7 +17,8 @@ import {
   MIGRATION_9_ADD_PAYMENT_INSTALLMENTS,
   MIGRATION_10_ADD_PROJECT_TEMPLATES,
   MIGRATION_11_PROJECT_NUMBER_UNIQUE_ACTIVE,
-  MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS
+  MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS,
+  MIGRATION_13_ADD_REGISTRATION_PLATE
 } from './migrations'
 
 let sqlite: Database.Database | null = null
@@ -136,6 +137,14 @@ export function getDatabase(): ReturnType<typeof drizzle<typeof schema>> {
       sqlite.exec(MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS)
     }
     sqlite.pragma('user_version = 12')
+  }
+
+  if (currentVersion < 13) {
+    if (!columnExists(sqlite, 'projects', 'registration_plate')) {
+      sqlite.exec(MIGRATION_13_ADD_REGISTRATION_PLATE)
+    }
+    sqlite.pragma('user_version = 13')
+    seedWaitingForStamperStage(sqlite)
   }
 
   dbInstance = drizzle(sqlite, { schema })
@@ -261,7 +270,7 @@ function seedTariff1405Civil(db: Database.Database): void {
  */
 function reseedStatusAndStage(db: Database.Database): void {
   const newStatuses = ['ارجاع پروژه', 'شروع پروژه', 'اتمام پروژه', 'منتظر تسویه‌حساب', 'آرشیو']
-  const newStages = ['طراحی و نقشه‌کشی', 'انتظار برای تایید', 'مهر برجسته شده']
+  const newStages = ['طراحی و نقشه‌کشی', 'انتظار برای تایید', 'انتظار برای مهر برجسته', 'مهر برجسته شده']
 
   const deactivateOld = db.prepare(
     'UPDATE settings SET active = 0 WHERE category = ? AND name NOT IN (' +
@@ -286,6 +295,23 @@ function reseedStatusAndStage(db: Database.Database): void {
   })
 
   run()
+}
+
+function seedWaitingForStamperStage(db: Database.Database): void {
+  const stageName = 'انتظار برای مهر برجسته'
+  const existing = db.prepare(
+    'SELECT id FROM settings WHERE category = ? AND name = ?'
+  ).get('stage', stageName) as { id: string } | undefined
+  if (!existing) {
+    db.prepare(
+      "UPDATE settings SET display_order = display_order + 1 WHERE category = 'stage' AND name = ?"
+    ).run('مهر برجسته شده')
+    db.prepare(
+      'INSERT INTO settings (id, category, name, display_order, active) VALUES (?, ?, ?, ?, 1)'
+    ).run(randomUUID(), 'stage', stageName, 3)
+  } else {
+    db.prepare('UPDATE settings SET active = 1 WHERE id = ?').run(existing.id)
+  }
 }
 
 export function getFirstActiveSetting(

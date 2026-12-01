@@ -69,6 +69,18 @@ function createWindow(): BrowserWindow {
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error('Renderer process terminated:', {
+      reason: details.reason,
+      exitCode: details.exitCode
+    })
+  })
+  mainWindow.webContents.on('unresponsive', () => {
+    console.error('Renderer became unresponsive.')
+  })
+  mainWindow.webContents.on('responsive', () => {
+    console.error('Renderer became responsive again.')
+  })
 
   // لینک‌های خارجی (مثلاً یک آدرس وب) باید در مرورگر پیش‌فرض ویندوز باز شوند، نه داخل برنامه
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -131,4 +143,13 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   stopMobileAccessServer()
+})
+
+app.on('child-process-gone', (_event, details) => {
+  console.error('Electron child process terminated:', {
+    type: details.type,
+    reason: details.reason,
+    exitCode: details.exitCode,
+    serviceName: details.serviceName
+  })
 })

@@ -22,14 +22,15 @@ export interface CreateProjectInput {
   city?: string
   renovationCode?: string
   projectCode?: string
+  registrationPlate?: string
   referrerName?: string
   checkerName?: string
-  folderPath?: string
+  folderPath?: string | null
   initialArea?: number
   floorCount?: number
   tariffCalculationBasis?: 'both' | 'floors' | 'area'
   frameTypeId?: string
-  description?: string
+  description?: string | null
   statusId: string
   stageId: string
 }
@@ -132,6 +133,7 @@ export function createProject(input: CreateProjectInput): string {
       city: input.city ?? null,
       renovationCode: input.renovationCode ?? null,
       projectCode: input.projectCode ?? null,
+      registrationPlate: input.registrationPlate ?? null,
       referrerName: input.referrerName ?? null,
       checkerName: input.checkerName ?? null,
       folderPath: input.folderPath ?? null,

@@ -35,6 +35,10 @@ function appendLog(level: 'INFO' | 'ERROR', message: string): void {
   }
 }
 
+export function logApplicationInfo(message: string): void {
+  appendLog('INFO', message.slice(0, 12000))
+}
+
 export function initializeAppLogger(): void {
   console.error = (...args: unknown[]): void => {
     appendLog('ERROR', args.map(serialize).join(' ').slice(0, 12000))

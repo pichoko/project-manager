@@ -378,7 +378,7 @@ export function DashboardPage(): JSX.Element {
                         <span className="shrink-0 text-xs font-semibold text-amber-200">{formatToman(referrer.balance)}</span>
                       </button>
                       {expandedReferrer === referrer.referrerName && (
-                        <div className="space-y-1 border-t border-amber-300/20 bg-amber-300/[0.035] p-2">
+                        <div className="max-h-52 space-y-1 overflow-y-auto overscroll-contain border-t border-amber-300/20 bg-amber-300/[0.035] p-2">
                           {[...referrer.projects]
                             .sort((left, right) => (right.createdAt ?? '').localeCompare(left.createdAt ?? ''))
                             .map((project) => (

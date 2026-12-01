@@ -8,7 +8,7 @@ import { Input } from '@renderer/shared/ui/Input'
 import { Select } from '@renderer/shared/ui/Select'
 import { Card } from '@renderer/shared/ui/Card'
 import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
-import { ArrowLeft, FolderOpen, MapPinned, Save, Trash2, UserRound, Wrench, X } from 'lucide-react'
+import { ArrowLeft, MapPinned, Save, Trash2, UserRound, Wrench, X } from 'lucide-react'
 import type { ProjectRecord, ProjectTemplateRecord, SettingItem } from '@renderer/env'
 
 const projectSchema = z.object({
@@ -21,11 +21,10 @@ const projectSchema = z.object({
   renovationCode: z.string().optional(),
   projectCode: z.string().optional(),
   checkerName: z.string().optional(),
-  folderPath: z.string().optional(),
+  registrationPlate: z.string().optional(),
   initialArea: z.string().optional(),
   floorCount: z.string().optional(),
   frameTypeId: z.string().optional(),
-  description: z.string().optional()
 })
 
 type ProjectFormValues = z.infer<typeof projectSchema>
@@ -41,9 +40,6 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
   const isEditMode = Boolean(project)
   const [frameTypes, setFrameTypes] = useState<SettingItem[]>([])
   const [serverError, setServerError] = useState<string | null>(null)
-  const [pathPickerError, setPathPickerError] = useState<string | null>(null)
-  const [activePathPicker, setActivePathPicker] = useState<'file' | 'folder' | null>(null)
-  const [pathSelectionType, setPathSelectionType] = useState<'file' | 'folder'>('file')
   const [templates, setTemplates] = useState<ProjectTemplateRecord[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const [pendingDeleteTemplateId, setPendingDeleteTemplateId] = useState<string | null>(null)
@@ -51,8 +47,7 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
   const [activeStep, setActiveStep] = useState(0)
   const formSteps = [
     { title: 'مشخصات پرونده', description: 'نام مالک و شماره پرونده' },
-    { title: 'اطلاعات تکمیلی', description: 'تماس و مشخصات فنی' },
-    { title: 'فایل و توضیحات', description: 'موارد اختیاری' }
+    { title: 'اطلاعات تکمیلی', description: 'تماس و مشخصات فنی' }
   ]
 
   const {
@@ -74,11 +69,10 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
           renovationCode: project.renovationCode ?? '',
           projectCode: project.projectCode ?? '',
           checkerName: project.checkerName ?? '',
-          folderPath: project.folderPath ?? '',
+          registrationPlate: project.registrationPlate ?? '',
           initialArea: project.initialArea != null ? String(project.initialArea) : '',
           floorCount: project.floorCount != null ? String(project.floorCount) : '',
-          frameTypeId: project.frameTypeId ?? '',
-          description: project.description ?? ''
+          frameTypeId: project.frameTypeId ?? ''
         }
       : undefined
   })
@@ -188,23 +182,6 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
       if (!isValid) return
     }
     setActiveStep((current) => Math.min(current + 1, formSteps.length - 1))
-  }
-
-  const handlePickPath = async (): Promise<void> => {
-    const pickerType = pathSelectionType
-    setPathPickerError(null)
-    setActivePathPicker(pickerType)
-    try {
-      const picked = pickerType === 'file' ? await window.api.pickFile() : await window.api.pickFolder()
-      if (picked) setValue('folderPath', picked, { shouldDirty: true })
-    } catch (error) {
-      console.error(`Unable to open the project ${pickerType} picker:`, error)
-      const reason = error instanceof Error ? error.message : String(error)
-      const target = pickerType === 'file' ? 'فایل' : 'پوشه'
-      setPathPickerError(`باز کردن پنجره‌ی انتخاب ${target} ناموفق بود: ${reason}`)
-    } finally {
-      setActivePathPicker(null)
-    }
   }
 
   return createPortal(
@@ -378,6 +355,10 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
                 <label className="mb-1 block text-xs text-neutral-400">کد نوسازی</label>
                 <Input {...register('renovationCode')} />
               </div>
+              <div>
+                <label className="mb-1 block text-xs text-neutral-400">پلاک ثبتی</label>
+                <Input {...register('registrationPlate')} />
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
@@ -409,46 +390,6 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
           </div>
         </section>
         </>}
-
-        {(isEditMode || activeStep === 2) && <section className="rounded-2xl border border-neutral-800 bg-neutral-900/35 p-4">
-          <div className="mb-4 flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><FolderOpen size={15} /></span>
-            <div>
-              <h2 className="text-sm font-semibold text-neutral-100">فایل و توضیحات</h2>
-              <p className="mt-0.5 text-[11px] text-neutral-500">اختیاری</p>
-            </div>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="mb-1 block text-xs text-neutral-400">مسیر فایل یا پوشه‌ی پروژه</label>
-              <div className="flex flex-wrap gap-2">
-                <Input {...register('folderPath')} placeholder="مسیر فایل یا پوشه" dir="ltr" className="min-w-0 flex-1" />
-                <Select
-                  aria-label="نوع مسیر برای انتخاب"
-                  value={pathSelectionType}
-                  onChange={(event) => setPathSelectionType(event.target.value as 'file' | 'folder')}
-                  disabled={activePathPicker !== null}
-                >
-                  <option value="file">فایل</option>
-                  <option value="folder">پوشه</option>
-                </Select>
-                <Button type="button" variant="secondary" onClick={() => void handlePickPath()} disabled={activePathPicker !== null}>
-                  <FolderOpen size={15} />
-                  {activePathPicker ? 'در حال بازکردن...' : 'انتخاب مسیر'}
-                </Button>
-              </div>
-              {pathPickerError && <p role="alert" className="mt-2 text-xs text-red-300">{pathPickerError}</p>}
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-neutral-400">توضیحات</label>
-              <textarea
-                {...register('description')}
-                rows={3}
-                className="w-full rounded-xl border border-neutral-700/80 bg-neutral-950/70 px-3.5 py-2 text-sm text-neutral-100 transition-colors focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400/15"
-              />
-            </div>
-          </div>
-        </section>}
 
         {serverError && <p className="text-sm text-red-400">{serverError}</p>}
       </form>

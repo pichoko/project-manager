@@ -10,9 +10,9 @@ import {
 } from '../services/financialService'
 
 export function registerFinancialIpc(): void {
-  ipcMain.handle('financial:paymentsAnalytics', () => {
+  ipcMain.handle('financial:paymentsAnalytics', (_event, annualRate?: number) => {
     try {
-      return { ok: true, data: getPaymentsAnalytics() }
+      return { ok: true, data: getPaymentsAnalytics(annualRate ?? 30) }
     } catch (error) {
       console.error(error)
       return { ok: false, error: { code: 'DB_ERROR', message: 'خطا در تهیه‌ی گزارش پرداخت‌ها' } }

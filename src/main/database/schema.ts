@@ -38,6 +38,7 @@ export const projects = sqliteTable(
     address: text('address'),
     renovationCode: text('renovation_code'), // کد نوسازی
     projectCode: text('project_code'), // کد پروژه (متفاوت از project_number)
+    registrationPlate: text('registration_plate'), // پلاک ثبتی
     referrerName: text('referrer_name'), // ارجاع‌دهنده
     engineerId: text('engineer_id').references(() => settings.id),
     checkerId: text('checker_id').references(() => settings.id),

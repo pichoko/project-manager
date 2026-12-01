@@ -297,3 +297,8 @@ export const MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS = `
 ALTER TABLE \`projects\`
   ADD COLUMN \`tariff_calculation_basis\` text NOT NULL DEFAULT 'both';
 `
+
+// MIGRATION_13: پلاک ثبتی پروژه
+export const MIGRATION_13_ADD_REGISTRATION_PLATE = `
+ALTER TABLE \`projects\` ADD COLUMN \`registration_plate\` text;
+`

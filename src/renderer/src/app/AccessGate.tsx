@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { LoginLogoScene } from './LoginLogoScene'
 import { normalizePinDigits } from '@renderer/shared/pin'
@@ -16,29 +16,53 @@ export function AccessGate({ checking = false, error, onRetry, onUnlock }: Acces
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const pinRef = useRef('')
+  const submittingRef = useRef(false)
+  const verifyTimerRef = useRef<number | null>(null)
 
-  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault()
-    if (!onUnlock || checking || error || submitting) return
-    if (pin.length < 6) {
-      setMessage('رمز ورود کامل نیست.')
-      return
-    }
+  const verify = useCallback(async (value: string): Promise<void> => {
+    if (!onUnlock || checking || error || submittingRef.current || value.length < 6 || value.length > 12) return
+    submittingRef.current = true
     setSubmitting(true)
-    setMessage(null)
     try {
-      const response = await window.api.verifyAccessPin(pin)
+      const response = await window.api.verifyAccessPin(value)
+      if (pinRef.current !== value) return
       if (!response.ok) {
         setMessage(response.error?.message ?? 'رمز ورود درست نیست.')
-        setPin('')
         return
       }
       onUnlock()
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'تأیید رمز ورود ناموفق بود.')
+      if (pinRef.current === value) {
+        setMessage(cause instanceof Error ? cause.message : 'تأیید رمز ورود ناموفق بود.')
+      }
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
+      const currentPin = pinRef.current
+      if (currentPin !== value && currentPin.length >= 6 && currentPin.length <= 12) {
+        verifyTimerRef.current = window.setTimeout(() => {
+          void verify(currentPin)
+        }, 600)
+      }
     }
+  }, [checking, error, onUnlock])
+
+  useEffect(() => {
+    if (pin.length < 6 || pin.length > 12) return
+    verifyTimerRef.current = window.setTimeout(() => {
+      void verify(pin)
+    }, 600)
+    return () => {
+      if (verifyTimerRef.current !== null) window.clearTimeout(verifyTimerRef.current)
+      verifyTimerRef.current = null
+    }
+  }, [pin, verify])
+
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    if (verifyTimerRef.current !== null) window.clearTimeout(verifyTimerRef.current)
+    void verify(pin)
   }
 
   return (
@@ -56,7 +80,7 @@ export function AccessGate({ checking = false, error, onRetry, onUnlock }: Acces
         </section>
       ) : (
         <form
-          onSubmit={(event) => void submit(event)}
+          onSubmit={submit}
           className="absolute bottom-7 left-1/2 z-10 w-[min(92vw,360px)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)]"
         >
           {message && <p role="alert" className="mb-2 rounded-xl border border-rose-200/10 bg-black/75 px-3 py-2 text-center text-xs text-rose-200 backdrop-blur-xl">{message}</p>}
@@ -68,10 +92,13 @@ export function AccessGate({ checking = false, error, onRetry, onUnlock }: Acces
                 inputMode="numeric"
                 autoComplete="current-password"
                 autoFocus
+                maxLength={12}
                 dir="ltr"
                 value={pin}
                 onChange={(event) => {
-                  setPin(normalizePinDigits(event.target.value))
+                  const normalizedPin = normalizePinDigits(event.target.value)
+                  pinRef.current = normalizedPin
+                  setPin(normalizedPin)
                   setMessage(null)
                 }}
                 className="access-gate-input h-12 border-white/[0.07] bg-transparent text-center text-lg tracking-[0.55em] focus:border-rose-200/35 focus:ring-rose-200/15"

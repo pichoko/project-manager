@@ -79,6 +79,35 @@ export function getStamperFeesPaidByYear(): Array<{ year: number; total: number 
   return [...totals].map(([year, total]) => ({ year, total }))
 }
 
+export function getStamperFeesPaidByMonth(): Array<{ month: string; total: number }> {
+  const totals = new Map<string, number>()
+  for (const fee of listAllProfessionalFees()) {
+    if (fee.feeType !== 'stamper' || fee.amountPaid <= 0) continue
+    const paidDate = getLocalDatePart(fee.settledAt ?? fee.updatedAt)
+    if (!paidDate) continue
+    const [year, month, day] = paidDate.split('-').map(Number)
+    if (!year || !month || !day) continue
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) continue
+    const parts = new Intl.DateTimeFormat('en-u-ca-persian', {
+      year: 'numeric',
+      month: 'numeric',
+      timeZone: 'UTC'
+    }).formatToParts(date)
+    const jalaliYear = Number(parts.find((part) => part.type === 'year')?.value)
+    const jalaliMonth = Number(parts.find((part) => part.type === 'month')?.value)
+    if (!Number.isSafeInteger(jalaliYear) || !Number.isSafeInteger(jalaliMonth)) continue
+    const key = `${jalaliYear}-${String(jalaliMonth).padStart(2, '0')}`
+    totals.set(key, (totals.get(key) ?? 0) + fee.amountPaid)
+  }
+  return [...totals].map(([month, total]) => ({ month, total }))
+}
+
 export interface CreateProfessionalFeeRequest {
   projectId: string
   feeType: FeeType

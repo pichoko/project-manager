@@ -1,11 +1,11 @@
 import { app, dialog } from 'electron'
 import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, copyFileSync, renameSync } from 'fs'
-import { join } from 'path'
+import { join, resolve } from 'path'
 import { randomUUID } from 'crypto'
 import Database from 'better-sqlite3'
 import { closeDatabase, getDatabasePath } from '../database/client'
 
-const MAX_AUTO_BACKUPS = 30
+const MAX_BACKUPS = 10
 
 function getBackupsDir(): string {
   const dir = join(app.getPath('userData'), 'backups')
@@ -23,7 +23,7 @@ function formatBackupFilename(date: Date): string {
 
 /** طبق EG-17: هر بک‌آپ باید واقعاً قابل Restore باشه - از API رسمی SQLite Backup استفاده
  * می‌کنیم (نه کپی خام فایل)، چون در حالت WAL کپی مستقیم می‌تونه ناقص/ناسازگار باشه. */
-export async function createBackup(customPath?: string): Promise<string> {
+export async function createBackup(customPath?: string, protectedPaths: string[] = []): Promise<string> {
   const dbPath = getDatabasePath()
   const destination = customPath ?? join(getBackupsDir(), formatBackupFilename(new Date()))
   const sourceDb = new Database(dbPath, { readonly: true })
@@ -47,6 +47,7 @@ export async function createBackup(customPath?: string): Promise<string> {
     }
     throw new Error('اعتبارسنجی فایل پشتیبان ناموفق بود.')
   }
+  if (!customPath) pruneOldBackups(protectedPaths)
   return destination
 }
 
@@ -69,12 +70,17 @@ export function listBackups(): BackupFileInfo[] {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-function pruneOldBackups(): void {
+function pruneOldBackups(protectedPaths: string[] = []): void {
   const backups = listBackups()
-  if (backups.length <= MAX_AUTO_BACKUPS) return
-  for (const b of backups.slice(MAX_AUTO_BACKUPS)) {
+  if (backups.length <= MAX_BACKUPS) return
+  const protectedSet = new Set(protectedPaths.map((path) => resolve(path).toLowerCase()))
+  let remaining = backups.length
+  for (const b of [...backups].reverse()) {
+    if (remaining <= MAX_BACKUPS) break
+    if (protectedSet.has(resolve(b.path).toLowerCase())) continue
     try {
       unlinkSync(b.path)
+      remaining -= 1
     } catch (error) {
       console.error(`Failed to remove old backup ${b.fileName}:`, error)
     }
@@ -85,13 +91,13 @@ function pruneOldBackups(): void {
 export async function runAutoBackupIfNeeded(): Promise<void> {
   try {
     const today = new Date()
+    pruneOldBackups()
     const todayPrefix = `ProjectManager_Backup_${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`
     const alreadyToday = listBackups().some(
       (backup) => backup.fileName.startsWith(todayPrefix) && isValidBackupFile(backup.path)
     )
     if (alreadyToday) return
     await createBackup()
-    pruneOldBackups()
   } catch (error) {
     console.error('Auto backup failed:', error)
   }
@@ -147,7 +153,7 @@ async function restoreFromPath(sourcePath: string): Promise<{ ok: boolean; messa
     if (!isValidBackupFile(sourcePath)) {
       return { ok: false, message: 'فایل انتخاب‌شده یک بک‌آپ معتبر نیست.' }
     }
-    const currentBackup = await createBackup()
+    const currentBackup = await createBackup(undefined, [sourcePath])
     if (!isValidBackupFile(currentBackup)) {
       return { ok: false, message: 'اعتبارسنجی بک‌آپ ایمنی انجام نشد؛ بازیابی لغو شد.' }
     }
@@ -157,6 +163,7 @@ async function restoreFromPath(sourcePath: string): Promise<{ ok: boolean; messa
     }
     closeDatabase()
     renameSync(stagedPath, databasePath)
+    pruneOldBackups()
     return { ok: true }
   } catch (error) {
     console.error(error)

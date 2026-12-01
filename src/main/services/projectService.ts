@@ -62,7 +62,7 @@ export function searchProjects(query: string) {
     const haystack = normalizeForSearch(
       [
         p.projectNumber, p.projectName, p.ownerName, p.phoneNumber, p.city, p.address,
-        p.renovationCode, p.projectCode, p.referrerName, p.checkerName, p.description
+        p.renovationCode, p.projectCode, p.registrationPlate, p.referrerName, p.checkerName, p.description
       ]
         .filter(Boolean)
         .join(' ')

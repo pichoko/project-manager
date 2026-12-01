@@ -5,6 +5,7 @@ import { basename, extname, join, resolve, sep } from 'path'
 import { and, eq } from 'drizzle-orm'
 import { getDatabase } from '../database/client'
 import { attachments, projects } from '../database/schema'
+import { logApplicationInfo } from './appLogger'
 
 const MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
 const attachmentRoot = (): string => join(app.getPath('userData'), 'project-attachments')
@@ -92,8 +93,12 @@ export async function openProjectAttachment(id: string): Promise<void> {
     .get()
   if (!attachment) throw new Error('فایل پیوست یافت نشد.')
   if (!existsSync(attachment.filePath)) throw new Error('فایل پیوست روی دستگاه پیدا نشد.')
+  logApplicationInfo(
+    `Opening project attachment: id=${attachment.id}, type=${attachment.fileType ?? 'unknown'}, size=${attachment.fileSize ?? 'unknown'}`
+  )
   const error = await shell.openPath(attachment.filePath)
   if (error) throw new Error(error)
+  logApplicationInfo(`Project attachment handoff completed: id=${attachment.id}`)
 }
 
 export async function deleteProjectAttachment(id: string): Promise<void> {

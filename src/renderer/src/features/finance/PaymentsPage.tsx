@@ -23,14 +23,19 @@ export function PaymentsPage(): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [monthsShown, setMonthsShown] = useState<6 | 12>(12)
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null)
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null)
+  const [interestRateDraft, setInterestRateDraft] = useState(
+    () => localStorage.getItem('manageOS.receivable-interest-rate') ?? '30'
+  )
+  const [interestRateError, setInterestRateError] = useState<string | null>(null)
   const [referrerFilterOpen, setReferrerFilterOpen] = useState(false)
   const [expandedReferrer, setExpandedReferrer] = useState<string | null>(null)
   const [refundsDialogOpen, setRefundsDialogOpen] = useState(false)
 
-  const load = async (): Promise<void> => {
+  const load = async (annualRate = Number(localStorage.getItem('manageOS.receivable-interest-rate') ?? 30)): Promise<void> => {
     setLoading(true)
     setError(null)
-    const res = await window.api.getPaymentsAnalytics()
+    const res = await window.api.getPaymentsAnalytics(annualRate)
     setLoading(false)
     if (res.ok && res.data) setData(res.data)
     else setError(res.error?.message ?? 'خطا در دریافت گزارش پرداخت‌ها')
@@ -63,6 +68,9 @@ export function PaymentsPage(): JSX.Element {
     [data, monthsShown]
   )
   const hoveredMonth = monthly.find((month) => month.month === hoveredMonthKey) ?? null
+  const selectedMonth = monthly.find((month) => month.month === selectedMonthKey) ?? null
+  const openReceivableBalance = data?.outstandingByReferrer.reduce((total, referrer) => total + referrer.balance, 0) ?? 0
+  const receivableBalanceWithInterest = openReceivableBalance + (data?.receivableInterestTotal ?? 0)
   const hoveredMonthLabel = hoveredMonth
     ? (() => {
         const [year, monthNumber] = hoveredMonth.month.split('-').map(Number)
@@ -71,9 +79,19 @@ export function PaymentsPage(): JSX.Element {
     : null
   const maxMonthlyAmount = Math.max(
     1,
-    ...monthly.flatMap((month) => [month.received, month.refunded])
+    ...monthly.flatMap((month) => [month.received, month.refunded, Math.abs(month.net)])
   )
   const maxPaymentMethod = Math.max(1, ...(data?.paymentMethods.map((method) => method.total) ?? [0]))
+  const applyInterestRate = (): void => {
+    const rate = Number(interestRateDraft)
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1000) {
+      setInterestRateError('نرخ سالانه باید بین صفر تا ۱۰۰۰ درصد باشد.')
+      return
+    }
+    setInterestRateError(null)
+    localStorage.setItem('manageOS.receivable-interest-rate', String(rate))
+    void load(rate)
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -170,7 +188,10 @@ export function PaymentsPage(): JSX.Element {
                     <button
                       key={count}
                       type="button"
-                      onClick={() => setMonthsShown(count)}
+                      onClick={() => {
+                        setMonthsShown(count)
+                        setSelectedMonthKey(null)
+                      }}
                       className={`rounded-lg px-3 py-1.5 text-xs transition-colors ${
                         monthsShown === count
                           ? 'bg-brand-500/15 text-brand-200'
@@ -185,6 +206,7 @@ export function PaymentsPage(): JSX.Element {
               <div className="mb-3 flex items-center gap-4 text-[11px] text-neutral-400">
                 <Legend color="bg-emerald-400" label="پرداخت" />
                 <Legend color="bg-rose-400" label="استرداد" />
+                <Legend color="bg-blue-400" label="خالص پس از کسر مهر" />
               </div>
               <div aria-live="polite" className="mb-3 min-h-9 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] text-neutral-400">
                 {hoveredMonth && hoveredMonthLabel ? (
@@ -192,13 +214,14 @@ export function PaymentsPage(): JSX.Element {
                     <span className="font-semibold text-neutral-200">{hoveredMonthLabel}</span>
                     <span>پرداخت: <span className="text-emerald-300">{formatToman(hoveredMonth.received)}</span></span>
                     <span>استرداد: <span className="text-rose-300">{formatToman(hoveredMonth.refunded)}</span></span>
+                    <span>مهر: <span className="text-violet-300">{formatToman(hoveredMonth.stamperFees)}</span></span>
                     <span>خالص: <span className="text-sky-300">{formatToman(hoveredMonth.net)}</span></span>
                   </div>
                 ) : (
-                  <span>برای دیدن مبالغ، نشانگر را روی ستون یکی از ماه‌ها ببرید.</span>
+                  <span>برای جزئیات، روی ستون ماه کلیک کنید یا نشانگر را روی آن ببرید.</span>
                 )}
               </div>
-              {monthly.every((month) => month.received === 0 && month.refunded === 0) ? (
+              {monthly.every((month) => month.received === 0 && month.refunded === 0 && month.stamperFees === 0) ? (
                 <p className="flex h-52 items-center justify-center text-sm text-neutral-500">
                   در این بازه پرداخت یا استردادی ثبت نشده است.
                 </p>
@@ -213,24 +236,33 @@ export function PaymentsPage(): JSX.Element {
                       const refundedHeight =
                         month.refunded === 0 ? 0 : Math.max(3, (month.refunded / maxMonthlyAmount) * 100)
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={month.month}
                           onMouseEnter={() => setHoveredMonthKey(month.month)}
                           onMouseLeave={() => setHoveredMonthKey(null)}
-                          className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                          onClick={() => setSelectedMonthKey(month.month)}
+                          aria-label={`نمایش پروژه‌های دارای پرداخت در ${label}`}
+                          className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-lg px-0.5 transition-colors hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-300/50 ${
+                            selectedMonthKey === month.month ? 'bg-blue-400/[0.06]' : ''
+                          }`}
                         >
                           <div className="flex h-[calc(100%-1.25rem)] w-full items-end justify-center gap-1">
-                            <div
-                              className="w-[min(34%,24px)] rounded-t-md bg-emerald-400/85 transition-[height] hover:bg-emerald-300"
+                            <span
+                              className="w-[min(28%,22px)] rounded-t-md bg-emerald-400/85 transition-[height] hover:bg-emerald-300"
                               style={{ height: `${receivedHeight}%` }}
                             />
-                            <div
-                              className="w-[min(34%,24px)] rounded-t-md bg-rose-400/75 transition-[height] hover:bg-rose-300"
+                            <span
+                              className="w-[min(28%,22px)] rounded-t-md bg-rose-400/75 transition-[height] hover:bg-rose-300"
                               style={{ height: `${refundedHeight}%` }}
+                            />
+                            <span
+                              className="w-[min(28%,22px)] rounded-t-md bg-blue-400/85 transition-[height] hover:bg-blue-300"
+                              style={{ height: `${month.net === 0 ? 0 : Math.max(3, (Math.abs(month.net) / maxMonthlyAmount) * 100)}%` }}
                             />
                           </div>
                           <span className="whitespace-nowrap text-[9px] text-neutral-500">{label}</span>
-                        </div>
+                        </button>
                       )
                     })}
                   </div>
@@ -267,6 +299,116 @@ export function PaymentsPage(): JSX.Element {
               )}
             </Card>
           </div>
+
+          <Card className="border-blue-300/15 bg-[radial-gradient(ellipse_at_top_right,rgba(96,165,250,0.07),transparent_60%)]">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-bold text-neutral-100">برآورد خواب پول مطالبات</h2>
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">
+                  روزشمار و بدون سود مرکب؛ نرخ سالانه روی مانده‌ی مثبت از تاریخ هر رویداد مالی تا امروز اعمال می‌شود.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="text-xs text-neutral-400">
+                  نرخ سالانه (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="1000"
+                    step="0.1"
+                    value={interestRateDraft}
+                    onChange={(event) => setInterestRateDraft(event.target.value)}
+                    className="mt-1 block h-10 w-32 rounded-xl border border-neutral-700 bg-neutral-950 px-3 text-sm text-neutral-100 outline-none focus:border-blue-300/50"
+                  />
+                </label>
+                <Button type="button" variant="secondary" onClick={applyInterestRate} disabled={loading}>
+                  {loading ? 'در حال محاسبه...' : 'اعمال نرخ'}
+                </Button>
+              </div>
+            </div>
+            {interestRateError && <p role="alert" className="mt-2 text-xs text-red-300">{interestRateError}</p>}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-blue-300/15 bg-blue-300/[0.045] p-4">
+                <p className="text-xs text-neutral-400">جمع خواب پول مطالبات · نرخ {data.receivableInterestRate.toLocaleString('fa-IR')}٪ سالانه</p>
+                <p className="mt-1 text-2xl font-bold text-blue-200">{formatToman(data.receivableInterestTotal)}</p>
+                <p className="mt-1 text-[10px] text-neutral-500">روزشمار و بر اساس مانده‌ی مثبت هر پروژه</p>
+              </div>
+              <div className="rounded-xl border border-amber-300/15 bg-amber-300/[0.045] p-4">
+                <p className="text-xs text-neutral-400">مانده‌ی مطالبات با احتساب خواب پول</p>
+                <p className="mt-1 text-2xl font-bold text-amber-200">{formatToman(receivableBalanceWithInterest)}</p>
+                <p className="mt-1 text-[10px] text-neutral-500">
+                  مانده‌ی قرارداد {formatToman(openReceivableBalance)} + خواب پول {formatToman(data.receivableInterestTotal)}
+                </p>
+              </div>
+            </div>
+            {data.receivableInterestByProject.length > 0 && (
+              <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+                {data.receivableInterestByProject.map((project) => (
+                  <button
+                    key={project.projectId}
+                    type="button"
+                    onClick={() => navigate(`/projects/${project.projectId}`)}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-right hover:bg-white/[0.04]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs text-neutral-200">پرونده‌ی {project.projectNumber} · {project.projectName || project.ownerName}</span>
+                      <span className="mt-0.5 block text-[10px] text-neutral-500">مانده‌ی قرارداد: {formatToman(project.balance)}</span>
+                    </span>
+                    <span className="shrink-0 text-left">
+                      <span className="block text-xs font-semibold text-amber-200">
+                        {formatToman(project.balance + Math.round(project.interest))}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-blue-300">خواب پول: {formatToman(Math.round(project.interest))}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {selectedMonth && (
+            <div
+              className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-3 py-[8vh] backdrop-blur-sm sm:px-6"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setSelectedMonthKey(null)
+              }}
+            >
+              <section role="dialog" aria-modal="true" aria-labelledby="monthly-payment-projects-title" className="w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 shadow-2xl">
+                <header className="flex items-start justify-between gap-3 border-b border-neutral-800 px-5 py-4">
+                  <div>
+                    <h2 id="monthly-payment-projects-title" className="text-sm font-bold text-neutral-100">
+                      پروژه‌های دارای پرداخت · {(() => {
+                        const [year, monthNumber] = selectedMonth.month.split('-').map(Number)
+                        return `${JALALI_MONTH_NAMES[monthNumber - 1]} ${year.toLocaleString('fa-IR')}`
+                      })()}
+                    </h2>
+                    <p className="mt-1 text-xs text-neutral-500">فقط پروژه‌هایی که در این ماه پرداخت ثبت‌شده دارند.</p>
+                  </div>
+                  <button type="button" onClick={() => setSelectedMonthKey(null)} aria-label="بستن" className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-800">
+                    <X size={16} />
+                  </button>
+                </header>
+                <div className="max-h-[65vh] space-y-1 overflow-y-auto p-3">
+                  {selectedMonth.paidProjects.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-neutral-500">در این ماه پرداختی برای پروژه‌ای ثبت نشده است.</p>
+                  ) : selectedMonth.paidProjects.map((project) => (
+                    <button
+                      key={project.projectId}
+                      type="button"
+                      onClick={() => navigate(`/projects/${project.projectId}`)}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-right hover:bg-white/[0.04]"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-emerald-200">پرونده‌ی {project.projectNumber}</span>
+                        <span className="mt-1 block truncate text-[10px] text-neutral-400">{project.projectName || project.ownerName}</span>
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-emerald-300">{formatToman(project.totalPaid)}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
 
           <Card className="overflow-hidden p-0">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800/80 px-5 py-4">

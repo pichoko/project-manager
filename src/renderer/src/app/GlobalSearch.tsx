@@ -113,7 +113,7 @@ export function GlobalSearch(): JSX.Element {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyK') {
         event.preventDefault()
         setQuery('')
         setOpen(true)

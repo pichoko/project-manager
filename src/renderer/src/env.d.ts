@@ -32,6 +32,7 @@ export interface ProjectRecord {
   address: string | null
   renovationCode: string | null
   projectCode: string | null
+  registrationPlate: string | null
   referrerName: string | null
   engineerId: string | null
   checkerId: string | null
@@ -275,7 +276,30 @@ export interface PaymentsAnalytics {
   netReceived: number
   projectBalance: number
   yearlyNetReceived: Array<{ year: number; total: number }>
-  monthly: Array<{ month: string; received: number; refunded: number; net: number }>
+  monthly: Array<{
+    month: string
+    received: number
+    refunded: number
+    stamperFees: number
+    net: number
+    paidProjects: Array<{
+      projectId: string
+      projectNumber: string
+      projectName: string | null
+      ownerName: string
+      totalPaid: number
+    }>
+  }>
+  receivableInterestRate: number
+  receivableInterestTotal: number
+  receivableInterestByProject: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    balance: number
+    interest: number
+  }>
   paymentMethods: Array<{ name: string; total: number }>
   outstandingProjects: Array<{
     projectId: string
@@ -382,7 +406,7 @@ export interface ProjectManagerApi {
   createSetting: (category: string, name: string) => Promise<ApiResult<{ id: string }>>
   listFinancialEvents: (projectId: string) => Promise<ApiResult<FinancialEventRecord[]>>
   getFinancialSummary: (projectId: string) => Promise<ApiResult<FinancialSummary>>
-  getPaymentsAnalytics: () => Promise<ApiResult<PaymentsAnalytics>>
+  getPaymentsAnalytics: (annualRate?: number) => Promise<ApiResult<PaymentsAnalytics>>
   listPaymentEventsForReport: () => Promise<ApiResult<PaymentReportRecord[]>>
   getProjectFinancialReport: () => Promise<ApiResult<ProjectFinancialReportRecord[]>>
   createFinancialEvent: (input: Record<string, unknown>) => Promise<ApiResult<{ id: string }>>

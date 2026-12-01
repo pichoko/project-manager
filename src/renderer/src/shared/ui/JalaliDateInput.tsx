@@ -177,7 +177,7 @@ export function JalaliDateInput({
                   <select
                     value={visibleMonth}
                     onChange={(event) => setVisibleMonth(Number(event.target.value))}
-                    className="appearance-none rounded-lg border border-neutral-800 bg-neutral-950 py-1 pl-7 pr-2 text-sm font-semibold text-neutral-100 focus:border-brand-400 focus:outline-none"
+                    className="w-[104px] appearance-none rounded-lg border border-neutral-800 bg-neutral-950 py-1 pl-7 pr-2 text-center text-sm font-semibold text-neutral-100 focus:border-brand-400 focus:outline-none"
                   >
                     {JALALI_MONTH_NAMES.map((month, index) => (
                       <option key={month} value={index + 1}>{month}</option>
@@ -193,7 +193,7 @@ export function JalaliDateInput({
                   <select
                     value={visibleYear}
                     onChange={(event) => setVisibleYear(Number(event.target.value))}
-                    className="appearance-none rounded-lg border border-neutral-800 bg-neutral-950 py-1 pl-7 pr-2 text-xs text-neutral-300 focus:border-brand-400 focus:outline-none"
+                    className="w-[104px] appearance-none rounded-lg border border-neutral-800 bg-neutral-950 py-1 pl-7 pr-2 text-center text-xs text-neutral-300 focus:border-brand-400 focus:outline-none"
                   >
                     {Array.from({ length: 41 }, (_, index) => today.jy - 20 + index).map((year) => (
                       <option key={year} value={year}>

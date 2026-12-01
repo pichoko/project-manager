@@ -362,6 +362,7 @@ export function ProjectDetailPage(): JSX.Element {
           {activeSection === 'overview' && (
             <OverviewTab
               project={project}
+              onProjectUpdated={load}
               onSaveAsTemplate={() => {
                 setTemplateError(null)
                 setTemplateDialogOpen(true)

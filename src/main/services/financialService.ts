@@ -12,6 +12,7 @@ import {
 } from '../database/repositories/financialEvents'
 import {
   getStamperFeeTotal,
+  getStamperFeesPaidByMonth,
   getStamperFeesPaidByYear,
   getStamperFeesPaidTotal
 } from './professionalFeeService'
@@ -109,7 +110,30 @@ export interface PaymentsAnalytics {
   netReceived: number
   projectBalance: number
   yearlyNetReceived: Array<{ year: number; total: number }>
-  monthly: Array<{ month: string; received: number; refunded: number; net: number }>
+  monthly: Array<{
+    month: string
+    received: number
+    refunded: number
+    stamperFees: number
+    net: number
+    paidProjects: Array<{
+      projectId: string
+      projectNumber: string
+      projectName: string | null
+      ownerName: string
+      totalPaid: number
+    }>
+  }>
+  receivableInterestRate: number
+  receivableInterestTotal: number
+  receivableInterestByProject: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    balance: number
+    interest: number
+  }>
   paymentMethods: Array<{ name: string; total: number }>
   outstandingProjects: Array<{
     projectId: string
@@ -164,6 +188,7 @@ export function getPaymentTotalsSummary(
     if (event.eventType === 'payment') totalReceived += event.amount
     else totalRefunded += event.amount
   }
+
   const stamperFeesPaid = getStamperFeesPaidTotal()
   return {
     totalReceived,
@@ -171,6 +196,63 @@ export function getPaymentTotalsSummary(
     stamperFeesPaid,
     netReceived: totalReceived - totalRefunded - stamperFeesPaid
   }
+}
+
+function daysBetween(start: string, end: string): number {
+  const startTime = Date.parse(`${start.slice(0, 10)}T00:00:00Z`)
+  const endTime = Date.parse(`${end.slice(0, 10)}T00:00:00Z`)
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) return 0
+  if (new Date(startTime).toISOString().slice(0, 10) !== start.slice(0, 10)) return 0
+  if (new Date(endTime).toISOString().slice(0, 10) !== end.slice(0, 10)) return 0
+  return Math.max(0, Math.floor((endTime - startTime) / 86_400_000))
+}
+
+function calculateReceivableInterest(
+  projectId: string,
+  annualRate: number,
+  asOfDate: string
+): number {
+  const events = listFinancialEventsByProject(projectId)
+    .filter((event) => ['estimate', 'discount', 'payment', 'refund'].includes(event.eventType))
+    .filter((event) => {
+      const eventDate = event.eventDate.slice(0, 10)
+      return /^\d{4}-\d{2}-\d{2}$/.test(eventDate) && eventDate <= asOfDate
+    })
+    .sort((left, right) =>
+      left.eventDate.localeCompare(right.eventDate) || left.createdAt.localeCompare(right.createdAt)
+    )
+  let estimate = 0
+  let discounts = 0
+  let received = 0
+  let balance = 0
+  let accrued = 0
+  let cursor: string | null = null
+  const dailyRate = annualRate / 100 / 365
+
+  for (const event of events) {
+    const eventDate = event.eventDate.slice(0, 10)
+    if (cursor) accrued += Math.max(balance, 0) * dailyRate * daysBetween(cursor, eventDate)
+
+    switch (event.eventType) {
+      case 'estimate':
+        estimate = event.amount
+        break
+      case 'discount':
+        discounts += event.amount
+        break
+      case 'payment':
+        received += event.amount
+        break
+      case 'refund':
+        received -= event.amount
+        break
+    }
+    balance = estimate - discounts - received
+    cursor = eventDate
+  }
+
+  if (cursor) accrued += Math.max(balance, 0) * dailyRate * daysBetween(cursor, asOfDate)
+  return Math.max(0, accrued)
 }
 
 export function groupOutstandingByReferrer(projects: OutstandingProject[]): OutstandingByReferrer[] {
@@ -220,7 +302,10 @@ function getLocalIsoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-export function getPaymentsAnalytics(): PaymentsAnalytics {
+export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
+  if (!Number.isFinite(annualRate) || annualRate < 0 || annualRate > 1000) {
+    throw new Error('نرخ سالانه باید بین صفر تا ۱۰۰۰ درصد باشد.')
+  }
   const events = listAllPaymentEvents()
   const totals = getPaymentTotalsSummary(events)
   const today = getJalaliMonthKey(getLocalIsoDate(new Date())).split('-').map(Number)
@@ -239,7 +324,9 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
       month: `${year}-${String(month).padStart(2, '0')}`,
       received: 0,
       refunded: 0,
-      net: 0
+      stamperFees: 0,
+      net: 0,
+      paidProjects: [] as PaymentsAnalytics['monthly'][number]['paidProjects']
     }
   })
   const monthByKey = new Map(months.map((month) => [month.month, month]))
@@ -270,8 +357,20 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
     const monthKey = getJalaliMonthKey(event.eventDate)
     const month = monthByKey.get(monthKey)
     if (month) {
-      if (event.eventType === 'payment') month.received += event.amount
-      else month.refunded += event.amount
+      if (event.eventType === 'payment') {
+        month.received += event.amount
+        const existing = month.paidProjects.find((project) => project.projectId === event.projectId)
+        if (existing) existing.totalPaid += event.amount
+        else month.paidProjects.push({
+          projectId: event.projectId,
+          projectNumber: event.projectNumber,
+          projectName: event.projectName,
+          ownerName: event.ownerName,
+          totalPaid: event.amount
+        })
+      } else {
+        month.refunded += event.amount
+      }
       month.net = month.received - month.refunded
     }
 
@@ -281,6 +380,13 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
 
   for (const fee of getStamperFeesPaidByYear()) {
     yearlyTotals.set(fee.year, (yearlyTotals.get(fee.year) ?? 0) - fee.total)
+  }
+  for (const fee of getStamperFeesPaidByMonth()) {
+    const month = monthByKey.get(fee.month)
+    if (month) {
+      month.stamperFees = fee.total
+      month.net -= fee.total
+    }
   }
   const projects = listProjects()
   const projectBalances = projects.map((project) => ({
@@ -296,6 +402,21 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
     .filter((project) => project.balance > 0)
     .sort((a, b) => b.balance - a.balance)
     .slice(0, 10)
+  const asOfDate = getLocalIsoDate(new Date())
+  const receivableInterestByProject = projects
+    .map((project) => {
+      const balance = computeFinancialSummary(project.id).balance
+      return {
+        projectId: project.id,
+        projectNumber: project.projectNumber,
+        projectName: project.projectName,
+        ownerName: project.ownerName,
+        balance,
+        interest: calculateReceivableInterest(project.id, annualRate, asOfDate)
+      }
+    })
+    .filter((project) => project.balance > 0)
+    .sort((left, right) => right.interest - left.interest)
 
   return {
     ...totals,
@@ -304,6 +425,11 @@ export function getPaymentsAnalytics(): PaymentsAnalytics {
       .map(([year, total]) => ({ year, total }))
       .sort((left, right) => right.year - left.year),
     monthly: months,
+    receivableInterestRate: annualRate,
+    receivableInterestTotal: Math.round(
+      receivableInterestByProject.reduce((total, project) => total + project.interest, 0)
+    ),
+    receivableInterestByProject,
     paymentMethods: [...methodTotals]
       .map(([name, total]) => ({ name, total }))
       .filter((item) => item.total > 0)

@@ -26,7 +26,7 @@ const api = {
   listFinancialEvents: (projectId: string) =>
     ipcRenderer.invoke('financial:listByProject', projectId),
   getFinancialSummary: (projectId: string) => ipcRenderer.invoke('financial:summary', projectId),
-  getPaymentsAnalytics: () => ipcRenderer.invoke('financial:paymentsAnalytics'),
+  getPaymentsAnalytics: (annualRate?: number) => ipcRenderer.invoke('financial:paymentsAnalytics', annualRate),
   listPaymentEventsForReport: () => ipcRenderer.invoke('financial:paymentEventsReport'),
   getProjectFinancialReport: () => ipcRenderer.invoke('financial:projectReport'),
   createFinancialEvent: (input: unknown) => ipcRenderer.invoke('financial:create', input),
