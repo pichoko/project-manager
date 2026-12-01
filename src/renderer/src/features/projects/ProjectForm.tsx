@@ -20,7 +20,6 @@ const projectSchema = z.object({
   referrerName: z.string().optional(),
   renovationCode: z.string().optional(),
   projectCode: z.string().optional(),
-  checkerName: z.string().optional(),
   registrationPlate: z.string().optional(),
   initialArea: z.string().optional(),
   floorCount: z.string().optional(),
@@ -68,7 +67,6 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
           referrerName: project.referrerName ?? '',
           renovationCode: project.renovationCode ?? '',
           projectCode: project.projectCode ?? '',
-          checkerName: project.checkerName ?? '',
           registrationPlate: project.registrationPlate ?? '',
           initialArea: project.initialArea != null ? String(project.initialArea) : '',
           floorCount: project.floorCount != null ? String(project.floorCount) : '',
@@ -381,12 +379,6 @@ export function ProjectForm({ project, onSaved, onCancel }: ProjectFormProps): J
                 </Select>
               </div>
             </div>
-            {isEditMode && (
-              <div>
-                <label className="mb-1 block text-xs text-neutral-400">چکر</label>
-                <Input {...register('checkerName')} placeholder="نام چکر" />
-              </div>
-            )}
           </div>
         </section>
         </>}

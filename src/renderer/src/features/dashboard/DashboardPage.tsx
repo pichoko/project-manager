@@ -76,9 +76,26 @@ export function DashboardPage(): JSX.Element {
   ].filter((group) => group.items.length > 0)
   const overdueReminderCount = data?.upcomingReminders.filter((item) => item.dueDate < todayIso).length ?? 0
   const dueTodayCount = data?.upcomingReminders.filter((item) => item.dueDate === todayIso).length ?? 0
-  const highPriorityCount = data?.upcomingReminders.filter(
-    (item) => item.priority === 'high' && item.dueDate >= todayIso
-  ).length ?? 0
+  const priorityRank = { high: 0, medium: 1, low: 2 }
+  const compareReminderUrgency = (
+    left: { item: ReminderRecord; date: string },
+    right: { item: ReminderRecord; date: string }
+  ): number =>
+    priorityRank[left.item.priority] - priorityRank[right.item.priority] ||
+    left.date.localeCompare(right.date) ||
+    (left.item.dueTime ?? '99:99').localeCompare(right.item.dueTime ?? '99:99')
+  const overdueReminder = reminders
+    .filter((reminder) => reminder.date < todayIso)
+    .sort(compareReminderUrgency)[0]
+  const reminderDueToday = reminders
+    .filter((reminder) => reminder.date === todayIso)
+    .sort(compareReminderUrgency)[0]
+  const highPriorityReminder = reminders
+    .filter((reminder) => reminder.date > todayIso && reminder.item.priority === 'high')
+    .sort(compareReminderUrgency)[0]
+  const nextReminder = reminders
+    .filter((reminder) => reminder.date > todayIso)
+    .sort(compareReminderUrgency)[0]
   const biggestReceivable = data?.projectsNeedingAttention.reduce(
     (largest, project) => !largest || project.balance > largest.balance ? project : largest,
     undefined as DashboardData['projectsNeedingAttention'][number] | undefined
@@ -86,40 +103,60 @@ export function DashboardPage(): JSX.Element {
   const latestProject = data?.recentProjects[0]
   const dashboardReferrers = data?.outstandingByReferrer ?? []
 
-  const todayFocus = overdueReminderCount > 0
+  const reminderDestination = (reminder: ReminderRecord): string =>
+    reminder.projectId ? `/projects/${reminder.projectId}` : '/reminders'
+  const reminderAction = (reminder: ReminderRecord): string =>
+    reminder.projectId ? 'بازکردن پرونده' : 'مدیریت یادآور'
+  const reminderContext = (reminder: ReminderRecord): string =>
+    reminder.projectNumber ? ` · پرونده‌ی ${reminder.projectNumber}` : ''
+  const todayFocus = overdueReminder
     ? {
-        title: 'اول یادآورهای عقب‌افتاده را تعیین تکلیف کن',
-        detail: `${overdueReminderCount.toLocaleString('fa-IR')} یادآور از موعد گذشته؛ انجام یا زمان‌بندی دوباره‌شان کن.`,
-        action: 'مدیریت یادآورها',
-        to: '/reminders'
+        title: 'اول این پیگیری عقب‌افتاده را تعیین تکلیف کن',
+        detail: `«${overdueReminder.item.title}»${reminderContext(overdueReminder.item)} · موعد ${formatJalali(overdueReminder.date)} گذشته است.`,
+        action: reminderAction(overdueReminder.item),
+        to: reminderDestination(overdueReminder.item)
       }
-    : dueTodayCount > 0
+    : reminderDueToday
         ? {
-            title: 'موعدهای امروز را از دست نده',
-            detail: `${dueTodayCount.toLocaleString('fa-IR')} مورد برای امروز ثبت شده؛ فهرست پیگیری را بررسی کن.`,
-            action: 'دیدن برنامه',
-            to: '/reminders'
+            title: 'این یادآور را امروز انجام بده',
+            detail: `«${reminderDueToday.item.title}»${reminderContext(reminderDueToday.item)}${reminderDueToday.item.dueTime ? ` · ساعت ${reminderDueToday.item.dueTime}` : ''}.`,
+            action: reminderAction(reminderDueToday.item),
+            to: reminderDestination(reminderDueToday.item)
           }
-        : highPriorityCount > 0
+        : highPriorityReminder
           ? {
-              title: 'یادآورهای مهم این هفته را مرور کن',
-              detail: `${highPriorityCount.toLocaleString('fa-IR')} یادآور با اولویت بالا در روزهای پیش‌رو داری.`,
-              action: 'مرور یادآورها',
-              to: '/reminders'
+              title: 'برای این پیگیری مهم آماده شو',
+              detail: `«${highPriorityReminder.item.title}»${reminderContext(highPriorityReminder.item)} · موعد ${formatJalali(highPriorityReminder.date)} است.`,
+              action: reminderAction(highPriorityReminder.item),
+              to: reminderDestination(highPriorityReminder.item)
             }
-          : biggestReceivable
+          : nextReminder
             ? {
-                title: 'روی بزرگ‌ترین مانده‌ی مالی تمرکز کن',
-                detail: `پرونده‌ی ${biggestReceivable.projectNumber} بیشترین مانده را دارد: ${formatToman(biggestReceivable.balance)}.`,
-                action: 'باز کردن پرونده',
-                to: `/projects/${biggestReceivable.id}`
+                title: 'نزدیک‌ترین موعد را از دست نده',
+                detail: `«${nextReminder.item.title}»${reminderContext(nextReminder.item)} · موعد ${formatJalali(nextReminder.date)} است.`,
+                action: reminderAction(nextReminder.item),
+                to: reminderDestination(nextReminder.item)
               }
-            : {
-                title: 'کارهای مهمی برای پیگیری پیدا نشد',
-                detail: 'موعد عقب‌افتاده یا مانده‌ی مالی ثبت‌شده‌ای ندارید؛ می‌توانید پروژه‌ی جدیدی ثبت کنید.',
-                action: 'ثبت پروژه',
-                to: '/projects/new'
-              }
+            : biggestReceivable
+              ? {
+                  title: 'این پرونده بیشترین مانده‌ی باز را دارد',
+                  detail: `پرونده‌ی ${biggestReceivable.projectNumber} · ${biggestReceivable.projectName || biggestReceivable.ownerName} · ${formatToman(biggestReceivable.balance)}.`,
+                  action: 'بازکردن پرونده',
+                  to: `/projects/${biggestReceivable.id}`
+                }
+              : latestProject
+                ? {
+                    title: 'یک پیگیری برای پرونده‌ی اخیر برنامه‌ریزی کن',
+                    detail: `پرونده‌ی ${latestProject.projectNumber} را مرور کن و اگر لازم است موعد بعدی را ثبت کن.`,
+                    action: 'مرور پرونده',
+                    to: `/projects/${latestProject.id}`
+                  }
+                : {
+                    title: 'برای شروع، اولین پروژه را ثبت کن',
+                    detail: 'با ثبت پروژه می‌توانی پیگیری‌ها و وضعیت کارهای روزانه را در داشبورد ببینی.',
+                    action: 'ثبت پروژه',
+                    to: '/projects/new'
+                  }
 
   const completeReminder = async (id: string): Promise<void> => {
     setCompletingReminderId(id)
@@ -272,7 +309,7 @@ export function DashboardPage(): JSX.Element {
             </div>
           </Card>
 
-            <Card className="flex min-h-[220px] flex-col overflow-hidden p-0 transition duration-200 hover:border-neutral-700 animate-rise-in lg:col-start-1 lg:col-span-7 lg:row-start-2">
+            <Card className="flex min-h-[220px] flex-col overflow-hidden p-0 transition duration-200 hover:border-neutral-700 animate-rise-in lg:col-start-1 lg:col-span-7 lg:row-start-2 lg:h-[300px] lg:min-h-0 lg:self-start">
               <WidgetHeader
                 icon={BellRing}
                 title="برنامه‌ی پیگیری"
