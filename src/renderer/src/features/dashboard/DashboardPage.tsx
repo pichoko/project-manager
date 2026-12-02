@@ -377,7 +377,7 @@ export function DashboardPage(): JSX.Element {
               )}
             </Card>
 
-            <Card className="flex min-h-[220px] flex-col overflow-hidden border-amber-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.06),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.78),rgba(10,13,20,0.86))] p-0 transition duration-200 hover:border-amber-300/20 animate-rise-in lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-2 lg:h-full lg:min-h-0">
+            <Card className="flex min-h-[220px] flex-col overflow-hidden border-amber-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.06),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.78),rgba(10,13,20,0.86))] p-0 transition duration-200 hover:border-amber-300/20 animate-rise-in lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-2 lg:h-[520px] lg:min-h-0 lg:self-start">
               <WidgetHeader
                 icon={HandCoins}
                 title="مطالبات به تفکیک ارجاع‌دهنده"

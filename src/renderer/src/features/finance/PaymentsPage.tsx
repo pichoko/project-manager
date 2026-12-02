@@ -300,7 +300,8 @@ export function PaymentsPage(): JSX.Element {
             </Card>
           </div>
 
-          <Card className="border-blue-300/15 bg-[radial-gradient(ellipse_at_top_right,rgba(96,165,250,0.07),transparent_60%)]">
+          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:auto-rows-[560px]">
+          <Card className="flex h-full min-h-0 flex-col overflow-hidden border-blue-300/15 bg-[radial-gradient(ellipse_at_top_right,rgba(96,165,250,0.07),transparent_60%)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-sm font-bold text-neutral-100">برآورد خواب پول مطالبات</h2>
@@ -342,7 +343,7 @@ export function PaymentsPage(): JSX.Element {
               </div>
             </div>
             {data.receivableInterestByProject.length > 0 && (
-              <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+              <div className="mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto">
                 {data.receivableInterestByProject.map((project) => (
                   <button
                     key={project.projectId}
@@ -410,7 +411,7 @@ export function PaymentsPage(): JSX.Element {
             </div>
           )}
 
-          <Card className="overflow-hidden p-0">
+          <Card className="flex h-full min-h-0 flex-col overflow-hidden p-0">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800/80 px-5 py-4">
               <div>
                 <h2 className="text-sm font-bold text-neutral-100">پروژه‌های دارای مانده</h2>
@@ -429,7 +430,7 @@ export function PaymentsPage(): JSX.Element {
             {data.outstandingProjects.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-neutral-500">پروژه‌ی دارای مانده‌ای وجود ندارد.</p>
             ) : (
-              <div className="overflow-x-auto px-3">
+              <div className="min-h-0 flex-1 overflow-auto px-3">
                 <table className="w-full min-w-[520px] text-right text-sm">
                   <thead>
                     <tr className="border-b border-neutral-800/80 text-[11px] text-neutral-500">
@@ -466,6 +467,7 @@ export function PaymentsPage(): JSX.Element {
               </div>
             )}
           </Card>
+          </div>
           {referrerFilterOpen && (
             <div
               className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-[7vh] backdrop-blur-sm sm:px-6"
