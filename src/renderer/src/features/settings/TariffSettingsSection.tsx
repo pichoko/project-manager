@@ -7,7 +7,7 @@ import { Select } from '@renderer/shared/ui/Select'
 import { Button } from '@renderer/shared/ui/Button'
 import { AmountInput } from '@renderer/shared/ui/AmountInput'
 import { formatToman } from '@renderer/shared/format'
-import { formatJalali, todayAsIso } from '@renderer/shared/jalali'
+import { formatJalali, formatJalaliYear, todayAsIso } from '@renderer/shared/jalali'
 import type { TariffRuleRecord, TariffVersionRecord } from '@renderer/env'
 
 const DISCIPLINES = [
@@ -358,7 +358,7 @@ export function TariffSettingsSection(): JSX.Element {
                   }`}
                 >
                   <span className="flex flex-col items-start gap-0.5">
-                    <span className="font-semibold">{version.year.toLocaleString('fa-IR', { useGrouping: false })}</span>
+                    <span className="font-semibold">{formatJalaliYear(version.year)}</span>
                     <span className="max-w-32 truncate text-[10px] text-neutral-500">{version.title}</span>
                   </span>
                   {version.isActive && <span className="rounded-md bg-emerald-400/15 px-1.5 py-0.5 text-[10px] text-emerald-300">پیش‌فرض</span>}
@@ -374,7 +374,7 @@ export function TariffSettingsSection(): JSX.Element {
                       <h4 className="text-sm font-bold text-neutral-100">{selectedVersion.title}</h4>
                       {selectedVersion.isActive && <span className="rounded-md bg-emerald-400/15 px-2 py-1 text-[10px] text-emerald-300"><Star size={11} className="ml-1 inline" />نسخه‌ی پیش‌فرض</span>}
                     </div>
-                    <p className="mt-1 text-xs text-neutral-500">{rules.length.toLocaleString('fa-IR')} بازه‌ی تعرفه · نسخه‌ی مستقل سال {selectedVersion.year.toLocaleString('fa-IR', { useGrouping: false })}</p>
+                    <p className="mt-1 text-xs text-neutral-500">{rules.length.toLocaleString('fa-IR')} بازه‌ی تعرفه · نسخه‌ی مستقل سال {formatJalaliYear(selectedVersion.year)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {!selectedVersion.isActive && (
@@ -476,7 +476,7 @@ export function TariffSettingsSection(): JSX.Element {
                 <span className="mb-1 block text-xs text-neutral-400">شروع از نسخه‌ی قبلی</span>
                 <Select value={copyFrom} onChange={(event) => setCopyFrom(event.target.value)}>
                   <option value="">شروع با قوانین خالی</option>
-                  {versions.map((version) => <option key={version.id} value={version.id}>{version.title} · {version.year.toLocaleString('fa-IR', { useGrouping: false })}</option>)}
+                  {versions.map((version) => <option key={version.id} value={version.id}>{version.title} · {formatJalaliYear(version.year)}</option>)}
                 </Select>
               </label>
               <p className="flex items-start gap-2 rounded-lg bg-neutral-900 px-3 py-2.5 text-[11px] leading-5 text-neutral-400"><Copy size={14} className="mt-0.5 flex-shrink-0 text-brand-300" />با کپی‌کردن، قوانین نسخه‌ی مبنا جداگانه در نسخه‌ی جدید ثبت می‌شوند؛ ویرایش آن‌ها نسخه‌ی اصلی را تغییر نمی‌دهد.</p>

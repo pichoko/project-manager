@@ -13,7 +13,7 @@ import { Card } from '@renderer/shared/ui/Card'
 import { Button } from '@renderer/shared/ui/Button'
 import { MetricCard } from '@renderer/shared/ui/MetricCard'
 import { formatToman } from '@renderer/shared/format'
-import { JALALI_MONTH_NAMES } from '@renderer/shared/jalali'
+import { formatJalaliYear, JALALI_MONTH_NAMES } from '@renderer/shared/jalali'
 import type { PaymentsAnalytics } from '@renderer/env'
 
 export function PaymentsPage(): JSX.Element {
@@ -74,7 +74,7 @@ export function PaymentsPage(): JSX.Element {
   const hoveredMonthLabel = hoveredMonth
     ? (() => {
         const [year, monthNumber] = hoveredMonth.month.split('-').map(Number)
-        return `${JALALI_MONTH_NAMES[monthNumber - 1]} ${new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(year)}`
+        return `${JALALI_MONTH_NAMES[monthNumber - 1]} ${formatJalaliYear(year, 2)}`
       })()
     : null
   const maxMonthlyAmount = Math.max(
@@ -168,7 +168,7 @@ export function PaymentsPage(): JSX.Element {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {data.yearlyNetReceived.map((year) => (
                   <div key={year.year} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
-                    <p className="text-xs font-medium text-neutral-400">{year.year.toLocaleString('fa-IR')}</p>
+                    <p className="text-xs font-medium text-neutral-400">{formatJalaliYear(year.year)}</p>
                     <p className="mt-1.5 break-words text-sm font-bold text-emerald-300">{formatToman(year.total)}</p>
                   </div>
                 ))}
@@ -230,7 +230,7 @@ export function PaymentsPage(): JSX.Element {
                   <div className="flex h-56 min-w-[560px] items-end gap-2 border-b border-neutral-800 px-1 pb-2">
                     {monthly.map((month) => {
                       const [year, monthNumber] = month.month.split('-').map(Number)
-                      const label = `${JALALI_MONTH_NAMES[monthNumber - 1]} ${new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(year % 100)}`
+                      const label = `${JALALI_MONTH_NAMES[monthNumber - 1]} ${formatJalaliYear(year % 100, 2)}`
                       const receivedHeight =
                         month.received === 0 ? 0 : Math.max(3, (month.received / maxMonthlyAmount) * 100)
                       const refundedHeight =
@@ -380,7 +380,7 @@ export function PaymentsPage(): JSX.Element {
                     <h2 id="monthly-payment-projects-title" className="text-sm font-bold text-neutral-100">
                       پروژه‌های دارای پرداخت · {(() => {
                         const [year, monthNumber] = selectedMonth.month.split('-').map(Number)
-                        return `${JALALI_MONTH_NAMES[monthNumber - 1]} ${year.toLocaleString('fa-IR')}`
+                        return `${JALALI_MONTH_NAMES[monthNumber - 1]} ${formatJalaliYear(year)}`
                       })()}
                     </h2>
                     <p className="mt-1 text-xs text-neutral-500">فقط پروژه‌هایی که در این ماه پرداخت ثبت‌شده دارند.</p>

@@ -11,7 +11,7 @@ import {
   Wallet
 } from 'lucide-react'
 import { formatToman } from './shared/format'
-import { JALALI_MONTH_NAMES } from './shared/jalali'
+import { formatJalaliYear, JALALI_MONTH_NAMES } from './shared/jalali'
 import './index.css'
 
 interface MobileDashboard {
@@ -643,7 +643,7 @@ function PaymentsView({ data }: { data: MobilePayments }): JSX.Element {
         <div className="mt-3 space-y-2.5">
           {data.yearlyNetReceived.length ? data.yearlyNetReceived.slice(0, 6).map((item) => (
             <div key={item.year} className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5">
-              <span className="text-xs text-neutral-300">{item.year.toLocaleString('fa-IR')}</span>
+              <span className="text-xs text-neutral-300">{formatJalaliYear(item.year)}</span>
               <span className="text-xs font-semibold text-emerald-200">{formatToman(item.total)}</span>
             </div>
           )) : <p className="text-xs text-neutral-500">دریافتی ثبت نشده است.</p>}

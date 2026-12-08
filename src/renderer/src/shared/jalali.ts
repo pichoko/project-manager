@@ -105,6 +105,10 @@ function toPersianDigits(input: string): string {
   return input.replace(/[0-9]/g, (d) => PERSIAN_DIGITS[Number(d)])
 }
 
+export function formatJalaliYear(year: number, minimumIntegerDigits = 1): string {
+  return new Intl.NumberFormat('fa-IR', { useGrouping: false, minimumIntegerDigits }).format(year)
+}
+
 /** ورودی: تاریخ ذخیره‌شده به فرمت ISO میلادی. خروجی: تاریخ شمسی با ارقام فارسی. */
 export function formatJalali(isoDate: string | null | undefined): string {
   if (!isoDate) return '—'
