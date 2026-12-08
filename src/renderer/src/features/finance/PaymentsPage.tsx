@@ -21,7 +21,7 @@ export function PaymentsPage(): JSX.Element {
   const [data, setData] = useState<PaymentsAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [monthsShown, setMonthsShown] = useState<6 | 12>(12)
+  const [monthsShown, setMonthsShown] = useState<6 | 12 | 24>(12)
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null)
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null)
   const [interestRateDraft, setInterestRateDraft] = useState(
@@ -184,7 +184,7 @@ export function PaymentsPage(): JSX.Element {
                   <p className="mt-1 text-xs text-neutral-500">مبالغ ثبت‌شده بر اساس تاریخ پرداخت</p>
                 </div>
                 <div className="flex rounded-xl border border-neutral-800 bg-neutral-950/60 p-1">
-                  {([6, 12] as const).map((count) => (
+                  {([6, 12, 24] as const).map((count) => (
                     <button
                       key={count}
                       type="button"

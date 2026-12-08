@@ -317,9 +317,9 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
   const events = listAllPaymentEvents()
   const totals = getPaymentTotalsSummary(events)
   const today = getJalaliMonthKey(getLocalIsoDate(new Date())).split('-').map(Number)
-  const months = Array.from({ length: 12 }, (_, index) => {
+  const months = Array.from({ length: 24 }, (_, index) => {
     let year = today[0]
-    let month = today[1] - 11 + index
+    let month = today[1] - 23 + index
     while (month < 1) {
       month += 12
       year -= 1
