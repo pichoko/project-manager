@@ -430,14 +430,14 @@ export function PaymentsPage(): JSX.Element {
             {data.outstandingProjects.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-neutral-500">پروژه‌ی دارای مانده‌ای وجود ندارد.</p>
             ) : (
-              <div className="min-h-0 flex-1 overflow-auto px-3">
-                <table className="w-full min-w-[520px] text-right text-sm">
+              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3">
+                <table className="w-full table-fixed text-right text-xs">
                   <thead>
                     <tr className="border-b border-neutral-800/80 text-[11px] text-neutral-500">
-                      <th className="px-3 py-3 font-medium">شماره پرونده</th>
-                      <th className="px-3 py-3 font-medium">پروژه / مالک</th>
-                      <th className="px-3 py-3 font-medium">مانده</th>
-                      <th className="w-8 py-3" />
+                      <th className="w-[22%] px-2 py-3 font-medium">شماره پرونده</th>
+                      <th className="w-[40%] px-2 py-3 font-medium">پروژه / مالک</th>
+                      <th className="w-[30%] px-2 py-3 font-medium">مانده</th>
+                      <th className="w-[8%] py-3" />
                     </tr>
                   </thead>
                   <tbody>
@@ -446,15 +446,15 @@ export function PaymentsPage(): JSX.Element {
                         key={project.projectId}
                         className="group border-b border-neutral-800/50 last:border-0 hover:bg-neutral-800/40"
                       >
-                        <td className="px-3 py-3.5 font-medium">
-                          <button type="button" onClick={() => navigate(`/projects/${project.projectId}`)} className="text-emerald-300 hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70">
+                        <td className="px-2 py-3.5 font-medium">
+                          <button type="button" onClick={() => navigate(`/projects/${project.projectId}`)} className="whitespace-nowrap text-emerald-300 hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70">
                             {project.projectNumber}
                           </button>
                         </td>
-                        <td className="px-3 py-3.5 text-neutral-200">
-                          {project.projectName || project.ownerName}
+                        <td className="px-2 py-3.5 text-neutral-200">
+                          <span className="block truncate">{project.projectName || project.ownerName}</span>
                         </td>
-                        <td className="px-3 py-3.5 font-semibold text-amber-300">
+                        <td className="whitespace-nowrap px-2 py-3.5 font-semibold text-amber-300">
                           {formatToman(project.balance)}
                         </td>
                         <td className="py-3.5 text-neutral-600 group-hover:text-emerald-300">
