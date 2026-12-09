@@ -278,6 +278,14 @@ export interface PaymentsAnalytics {
   netReceived: number
   projectBalance: number
   yearlyNetReceived: Array<{ year: number; total: number }>
+  recentPaidProjects: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    lastPaymentDate: string
+    lastPaymentAmount: number
+  }>
   monthly: Array<{
     month: string
     received: number

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BarChart3,
   CircleDollarSign,
+  Clock3,
   HandCoins,
   RefreshCw,
   Wallet,
@@ -13,7 +14,7 @@ import { Card } from '@renderer/shared/ui/Card'
 import { Button } from '@renderer/shared/ui/Button'
 import { MetricCard } from '@renderer/shared/ui/MetricCard'
 import { formatToman } from '@renderer/shared/format'
-import { formatJalaliYear, JALALI_MONTH_NAMES } from '@renderer/shared/jalali'
+import { formatJalali, formatJalaliYear, JALALI_MONTH_NAMES } from '@renderer/shared/jalali'
 import type { PaymentsAnalytics } from '@renderer/env'
 
 export function PaymentsPage(): JSX.Element {
@@ -270,34 +271,73 @@ export function PaymentsPage(): JSX.Element {
               )}
             </Card>
 
-            <Card>
-              <div className="mb-5">
-                <h2 className="text-sm font-bold text-neutral-100">روش‌های پرداخت</h2>
-                <p className="mt-1 text-xs text-neutral-500">دریافتی خالص به تفکیک روش</p>
-              </div>
-              {data.paymentMethods.length === 0 ? (
-                <p className="py-12 text-center text-sm text-neutral-500">پرداختی برای دسته‌بندی وجود ندارد.</p>
-              ) : (
-                <ul className="space-y-4">
-                  {data.paymentMethods.map((method) => (
-                    <li key={method.name}>
-                      <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-                        <span className="truncate text-neutral-300">{method.name}</span>
-                        <span className="flex-shrink-0 font-medium text-neutral-100">
-                          {formatToman(method.total)}
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-neutral-800">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-600"
-                          style={{ width: `${Math.max(2, (method.total / maxPaymentMethod) * 100)}%` }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
+            <div className="space-y-4">
+              <Card>
+                <div className="mb-5">
+                  <h2 className="text-sm font-bold text-neutral-100">روش‌های پرداخت</h2>
+                  <p className="mt-1 text-xs text-neutral-500">دریافتی خالص به تفکیک روش</p>
+                </div>
+                {data.paymentMethods.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-neutral-500">پرداختی برای دسته‌بندی وجود ندارد.</p>
+                ) : (
+                  <ul className="space-y-4">
+                    {data.paymentMethods.map((method) => (
+                      <li key={method.name}>
+                        <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                          <span className="truncate text-neutral-300">{method.name}</span>
+                          <span className="flex-shrink-0 font-medium text-neutral-100">
+                            {formatToman(method.total)}
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-neutral-800">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-600"
+                            style={{ width: `${Math.max(2, (method.total / maxPaymentMethod) * 100)}%` }}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+
+              <Card className="overflow-hidden p-0">
+                <div className="flex items-center justify-between gap-3 border-b border-neutral-800/80 px-4 py-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-neutral-100">آخرین پرداخت پروژه‌ها</h2>
+                    <p className="mt-1 text-[10px] text-neutral-500">۵ پرونده با جدیدترین دریافت · جمع پرداخت روز آخر</p>
+                  </div>
+                  <Clock3 size={16} className="shrink-0 text-emerald-300" />
+                </div>
+                {data.recentPaidProjects.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-xs text-neutral-500">پرداختی برای پروژه‌ای ثبت نشده است.</p>
+                ) : (
+                  <ul className="divide-y divide-neutral-800/70 px-3">
+                    {data.recentPaidProjects.map((project) => (
+                      <li key={project.projectId}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/projects/${project.projectId}`)}
+                          className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-right transition-colors hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-xs font-medium text-neutral-200">
+                              پرونده‌ی {project.projectNumber} · {project.projectName || project.ownerName}
+                            </span>
+                            <span className="mt-1 block text-[10px] text-neutral-500">
+                              آخرین پرداخت · {formatJalali(project.lastPaymentDate)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs font-semibold text-emerald-300">
+                            {formatToman(project.lastPaymentAmount)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:auto-rows-[560px]">

@@ -118,6 +118,14 @@ export interface PaymentsAnalytics {
   netReceived: number
   projectBalance: number
   yearlyNetReceived: Array<{ year: number; total: number }>
+  recentPaidProjects: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    lastPaymentDate: string
+    lastPaymentAmount: number
+  }>
   monthly: Array<{
     month: string
     received: number
@@ -341,13 +349,27 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
   const methodTotals = new Map<string, number>()
   const yearlyTotals = new Map<number, number>()
   const refundedProjects = new Map<string, PaymentsAnalytics['refundsByProject'][number]>()
+  const recentPaidProjects = new Map<string, PaymentsAnalytics['recentPaidProjects'][number]>()
 
   for (const event of events) {
     if (event.eventType === 'payment') {
-      methodTotals.set(
-        event.paymentMethodName ?? 'بدون روش ثبت‌شده',
-        (methodTotals.get(event.paymentMethodName ?? 'بدون روش ثبت‌شده') ?? 0) + event.amount
-      )
+      const methodName = event.paymentMethodName ?? 'بدون روش ثبت‌شده'
+      methodTotals.set(methodName, (methodTotals.get(methodName) ?? 0) + event.amount)
+
+      const paymentDate = event.eventDate.slice(0, 10)
+      const recentProject = recentPaidProjects.get(event.projectId)
+      if (!recentProject || paymentDate > recentProject.lastPaymentDate) {
+        recentPaidProjects.set(event.projectId, {
+          projectId: event.projectId,
+          projectNumber: event.projectNumber,
+          projectName: event.projectName,
+          ownerName: event.ownerName,
+          lastPaymentDate: paymentDate,
+          lastPaymentAmount: event.amount
+        })
+      } else if (paymentDate === recentProject.lastPaymentDate) {
+        recentProject.lastPaymentAmount += event.amount
+      }
     } else {
       const refundedProject = refundedProjects.get(event.projectId) ?? {
         projectId: event.projectId,
@@ -432,6 +454,13 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
     yearlyNetReceived: [...yearlyTotals]
       .map(([year, total]) => ({ year, total }))
       .sort((left, right) => right.year - left.year),
+    recentPaidProjects: [...recentPaidProjects.values()]
+      .sort((left, right) =>
+        right.lastPaymentDate.localeCompare(left.lastPaymentDate) ||
+        right.lastPaymentAmount - left.lastPaymentAmount ||
+        left.projectNumber.localeCompare(right.projectNumber)
+      )
+      .slice(0, 5),
     monthly: months,
     receivableInterestRate: annualRate,
     receivableInterestTotal: Math.round(
