@@ -17,6 +17,8 @@ import { formatToman } from '@renderer/shared/format'
 import { formatJalali, formatJalaliYear, JALALI_MONTH_NAMES } from '@renderer/shared/jalali'
 import type { PaymentsAnalytics } from '@renderer/env'
 
+const PAYMENT_METHOD_COLORS = ['#34d399', '#60a5fa', '#a78bfa', '#fbbf24', '#fb7185', '#2dd4bf', '#c084fc']
+
 export function PaymentsPage(): JSX.Element {
   const navigate = useNavigate()
   const [data, setData] = useState<PaymentsAnalytics | null>(null)
@@ -82,7 +84,19 @@ export function PaymentsPage(): JSX.Element {
     1,
     ...monthly.flatMap((month) => [month.received, month.refunded, Math.abs(month.net)])
   )
-  const maxPaymentMethod = Math.max(1, ...(data?.paymentMethods.map((method) => method.total) ?? [0]))
+  const paymentMethodTotal = data?.paymentMethods.reduce((total, method) => total + method.total, 0) ?? 0
+  let accumulatedPaymentShare = 0
+  const paymentMethodSegments = (data?.paymentMethods ?? []).map((method, index) => {
+    const start = accumulatedPaymentShare
+    const share = paymentMethodTotal > 0 ? (method.total / paymentMethodTotal) * 100 : 0
+    accumulatedPaymentShare += share
+    return {
+      ...method,
+      color: PAYMENT_METHOD_COLORS[index % PAYMENT_METHOD_COLORS.length],
+      start,
+      end: accumulatedPaymentShare
+    }
+  })
   const applyInterestRate = (): void => {
     const rate = Number(interestRateDraft)
     if (!Number.isFinite(rate) || rate < 0 || rate > 1000) {
@@ -177,7 +191,7 @@ export function PaymentsPage(): JSX.Element {
             )}
           </Card>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:items-start">
             <Card className="xl:col-span-2">
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -280,24 +294,34 @@ export function PaymentsPage(): JSX.Element {
                 {data.paymentMethods.length === 0 ? (
                   <p className="py-12 text-center text-sm text-neutral-500">پرداختی برای دسته‌بندی وجود ندارد.</p>
                 ) : (
-                  <ul className="space-y-4">
-                    {data.paymentMethods.map((method) => (
-                      <li key={method.name}>
-                        <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-                          <span className="truncate text-neutral-300">{method.name}</span>
-                          <span className="flex-shrink-0 font-medium text-neutral-100">
-                            {formatToman(method.total)}
-                          </span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-neutral-800">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-600"
-                            style={{ width: `${Math.max(2, (method.total / maxPaymentMethod) * 100)}%` }}
-                          />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="flex items-center gap-4">
+                    <div
+                      role="img"
+                      aria-label={`نمودار سهم ${data.paymentMethods.length.toLocaleString('fa-IR')} روش پرداخت`}
+                      className="relative h-32 w-32 shrink-0 rounded-full"
+                      style={{
+                        background: `conic-gradient(${paymentMethodSegments
+                          .map((segment) => `${segment.color} ${segment.start}% ${segment.end}%`)
+                          .join(', ')})`
+                      }}
+                    >
+                      <div className="absolute inset-3 flex flex-col items-center justify-center rounded-full border border-white/[0.06] bg-neutral-900 px-2 text-center">
+                        <span className="text-[9px] text-neutral-500">جمع پرداخت‌ها</span>
+                        <span className="mt-1 break-words text-[10px] font-semibold leading-4 text-neutral-200">
+                          {formatToman(paymentMethodTotal)}
+                        </span>
+                      </div>
+                    </div>
+                    <ul className="min-w-0 flex-1 space-y-3">
+                      {paymentMethodSegments.map((method) => (
+                        <li key={method.name} className="flex min-w-0 items-center gap-2 text-[10px]">
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: method.color }} />
+                          <span className="min-w-0 flex-1 truncate text-neutral-300">{method.name}</span>
+                          <span className="shrink-0 text-left font-medium text-neutral-100">{formatToman(method.total)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </Card>
 
