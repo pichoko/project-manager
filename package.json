@@ -1,6 +1,6 @@
 {
   "name": "project-manager",
-  "version": "2.4.9",
+  "version": "2.4.10",
   "description": "نرم‌افزار شخصی مدیریت پروژه‌های مهندسی",
   "main": "./out/main/index.js",
   "author": "Sajad Shahriari",

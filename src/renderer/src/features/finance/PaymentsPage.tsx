@@ -191,7 +191,7 @@ export function PaymentsPage(): JSX.Element {
             )}
           </Card>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:items-start">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <Card className="xl:col-span-2">
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -285,84 +285,83 @@ export function PaymentsPage(): JSX.Element {
               )}
             </Card>
 
-            <div className="space-y-4">
-              <Card>
-                <div className="mb-5">
-                  <h2 className="text-sm font-bold text-neutral-100">روش‌های پرداخت</h2>
-                  <p className="mt-1 text-xs text-neutral-500">دریافتی خالص به تفکیک روش</p>
-                </div>
-                {data.paymentMethods.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-neutral-500">پرداختی برای دسته‌بندی وجود ندارد.</p>
-                ) : (
-                  <div className="flex items-center gap-4">
-                    <div
-                      role="img"
-                      aria-label={`نمودار سهم ${data.paymentMethods.length.toLocaleString('fa-IR')} روش پرداخت`}
-                      className="relative h-32 w-32 shrink-0 rounded-full"
-                      style={{
-                        background: `conic-gradient(${paymentMethodSegments
-                          .map((segment) => `${segment.color} ${segment.start}% ${segment.end}%`)
-                          .join(', ')})`
-                      }}
-                    >
-                      <div className="absolute inset-3 flex flex-col items-center justify-center rounded-full border border-white/[0.06] bg-neutral-900 px-2 text-center">
-                        <span className="text-[9px] text-neutral-500">جمع پرداخت‌ها</span>
-                        <span className="mt-1 break-words text-[10px] font-semibold leading-4 text-neutral-200">
-                          {formatToman(paymentMethodTotal)}
-                        </span>
-                      </div>
+            <Card className="flex h-full flex-col">
+              <div className="mb-5">
+                <h2 className="text-sm font-bold text-neutral-100">روش‌های پرداخت</h2>
+                <p className="mt-1 text-xs text-neutral-500">دریافتی خالص به تفکیک روش</p>
+              </div>
+              {data.paymentMethods.length === 0 ? (
+                <p className="flex flex-1 items-center justify-center py-12 text-center text-sm text-neutral-500">پرداختی برای دسته‌بندی وجود ندارد.</p>
+              ) : (
+                <div className="flex flex-1 items-center gap-4">
+                  <div
+                    role="img"
+                    aria-label={`نمودار سهم ${data.paymentMethods.length.toLocaleString('fa-IR')} روش پرداخت`}
+                    className="relative h-36 w-36 shrink-0 rounded-full xl:h-44 xl:w-44"
+                    style={{
+                      background: `conic-gradient(${paymentMethodSegments
+                        .map((segment) => `${segment.color} ${segment.start}% ${segment.end}%`)
+                        .join(', ')})`
+                    }}
+                  >
+                    <div className="absolute inset-4 flex flex-col items-center justify-center rounded-full border border-white/[0.06] bg-neutral-900 px-2 text-center xl:inset-5">
+                      <span className="text-[9px] text-neutral-500">جمع پرداخت‌ها</span>
+                      <span className="mt-1 break-words text-[10px] font-semibold leading-4 text-neutral-200">
+                        {formatToman(paymentMethodTotal)}
+                      </span>
                     </div>
-                    <ul className="min-w-0 flex-1 space-y-3">
-                      {paymentMethodSegments.map((method) => (
-                        <li key={method.name} className="flex min-w-0 items-center gap-2 text-[10px]">
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: method.color }} />
-                          <span className="min-w-0 flex-1 truncate text-neutral-300">{method.name}</span>
-                          <span className="shrink-0 text-left font-medium text-neutral-100">{formatToman(method.total)}</span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-                )}
-              </Card>
-
-              <Card className="overflow-hidden p-0">
-                <div className="flex items-center justify-between gap-3 border-b border-neutral-800/80 px-4 py-3">
-                  <div>
-                    <h2 className="text-sm font-bold text-neutral-100">آخرین پرداخت پروژه‌ها</h2>
-                    <p className="mt-1 text-[10px] text-neutral-500">۵ پرونده با جدیدترین دریافت · جمع پرداخت روز آخر</p>
-                  </div>
-                  <Clock3 size={16} className="shrink-0 text-emerald-300" />
-                </div>
-                {data.recentPaidProjects.length === 0 ? (
-                  <p className="px-4 py-8 text-center text-xs text-neutral-500">پرداختی برای پروژه‌ای ثبت نشده است.</p>
-                ) : (
-                  <ul className="divide-y divide-neutral-800/70 px-3">
-                    {data.recentPaidProjects.map((project) => (
-                      <li key={project.projectId}>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/projects/${project.projectId}`)}
-                          className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-right transition-colors hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate text-xs font-medium text-neutral-200">
-                              پرونده‌ی {project.projectNumber} · {project.projectName || project.ownerName}
-                            </span>
-                            <span className="mt-1 block text-[10px] text-neutral-500">
-                              آخرین پرداخت · {formatJalali(project.lastPaymentDate)}
-                            </span>
-                          </span>
-                          <span className="shrink-0 text-xs font-semibold text-emerald-300">
-                            {formatToman(project.lastPaymentAmount)}
-                          </span>
-                        </button>
+                  <ul className="max-h-60 min-w-0 flex-1 space-y-3 overflow-y-auto">
+                    {paymentMethodSegments.map((method) => (
+                      <li key={method.name} className="flex min-w-0 items-center gap-2 text-[10px]">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: method.color }} />
+                        <span className="min-w-0 flex-1 truncate text-neutral-300">{method.name}</span>
+                        <span className="shrink-0 text-left font-medium text-neutral-100">{formatToman(method.total)}</span>
                       </li>
                     ))}
                   </ul>
-                )}
-              </Card>
-            </div>
+                </div>
+              )}
+            </Card>
           </div>
+
+          <Card className="overflow-hidden p-0">
+            <div className="flex items-center justify-between gap-3 border-b border-neutral-800/80 px-4 py-3">
+              <div>
+                <h2 className="text-sm font-bold text-neutral-100">آخرین پرداخت پروژه‌ها</h2>
+                <p className="mt-1 text-[10px] text-neutral-500">۵ پرونده با جدیدترین دریافت · جمع پرداخت روز آخر</p>
+              </div>
+              <Clock3 size={16} className="shrink-0 text-emerald-300" />
+            </div>
+            {data.recentPaidProjects.length === 0 ? (
+              <p className="px-4 py-8 text-center text-xs text-neutral-500">پرداختی برای پروژه‌ای ثبت نشده است.</p>
+            ) : (
+              <ul className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 xl:grid-cols-5">
+                {data.recentPaidProjects.map((project) => (
+                  <li key={project.projectId}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/projects/${project.projectId}`)}
+                      className="flex h-full min-h-24 w-full flex-col justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-right transition-colors hover:border-emerald-300/20 hover:bg-emerald-300/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-neutral-200">
+                          پرونده‌ی {project.projectNumber}
+                        </span>
+                        <span className="mt-1 block truncate text-[10px] text-neutral-500">
+                          {project.projectName || project.ownerName}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[10px] text-neutral-500">{formatJalali(project.lastPaymentDate)}</span>
+                        <span className="text-xs font-semibold text-emerald-300">{formatToman(project.lastPaymentAmount)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:auto-rows-[560px]">
           <Card className="flex h-full min-h-0 flex-col overflow-hidden border-blue-300/15 bg-[radial-gradient(ellipse_at_top_right,rgba(96,165,250,0.07),transparent_60%)]">
