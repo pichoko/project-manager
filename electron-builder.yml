@@ -32,3 +32,4 @@ publish:
   provider: github
   owner: pichoko
   repo: project-manager
+  releaseType: release
