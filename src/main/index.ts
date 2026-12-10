@@ -17,6 +17,7 @@ import {
 
 let notifiedDayKey = ''
 const notifiedInstallments = new Set<string>()
+const UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000
 
 app.commandLine.appendSwitch('force_high_performance_gpu')
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
@@ -155,6 +156,7 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
   if (!is.dev) {
     startMobileAccessServer()
     checkForUpdatesInBackground()
+    setInterval(checkForUpdatesInBackground, UPDATE_CHECK_INTERVAL_MS)
   }
 
   app.on('activate', function () {

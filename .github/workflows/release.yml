@@ -33,6 +33,14 @@ jobs:
         run: npm ci
 
       - name: Build and publish installer
-        run: npm run release
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $notesFile = "docs/releases/v$version.md"
+          if (-not (Test-Path $notesFile)) {
+            throw "Missing release notes file: $notesFile"
+          }
+          npm run release -- "-c.releaseInfo.releaseNotesFile=$notesFile"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

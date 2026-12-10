@@ -8,6 +8,7 @@ import {
   Receipt,
   Settings,
   Bell,
+  Github,
   LockKeyhole,
   PanelRightClose,
   PanelRightOpen,
@@ -122,6 +123,19 @@ export function Sidebar({ onLock }: SidebarProps): JSX.Element {
       </nav>
 
       <div className="mt-auto border-t border-white/[0.06] pt-3">
+        <a
+          href="https://github.com/pichoko/project-manager"
+          target="_blank"
+          rel="noreferrer"
+          title={collapsed ? 'مخزن پروژه در GitHub' : undefined}
+          aria-label="باز کردن مخزن پروژه در GitHub"
+          className={`mb-1 flex w-full items-center rounded-xl py-2.5 text-[12px] font-medium text-neutral-400 transition-colors hover:bg-white/[0.05] hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60 ${
+            collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+          }`}
+        >
+          <Github size={17} className="shrink-0 text-neutral-500" />
+          {!collapsed && 'پروژه در GitHub'}
+        </a>
         <button
           type="button"
           onClick={() => void handleLock()}
