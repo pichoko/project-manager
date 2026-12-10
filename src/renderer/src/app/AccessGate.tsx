@@ -8,61 +8,80 @@ import { Input } from '@renderer/shared/ui/Input'
 interface AccessGateProps {
   checking?: boolean
   error?: string | null
+  pinLength?: number | null
   onRetry?: () => void
   onUnlock?: () => void
 }
 
-export function AccessGate({ checking = false, error, onRetry, onUnlock }: AccessGateProps): JSX.Element {
+interface PinVerificationAttempt {
+  value: string
+  showError: boolean
+}
+
+export function AccessGate({ checking = false, error, pinLength, onRetry, onUnlock }: AccessGateProps): JSX.Element {
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const pinRef = useRef('')
-  const submittingRef = useRef(false)
-  const verifyTimerRef = useRef<number | null>(null)
+  const activeAttemptRef = useRef<PinVerificationAttempt | null>(null)
+  const queuedAttemptRef = useRef<PinVerificationAttempt | null>(null)
+  const verify = useCallback(async (value: string, showError = false): Promise<void> => {
+    if (!onUnlock || checking || error || !value || value.length > 12) return
+    const activeAttempt = activeAttemptRef.current
+    if (activeAttempt) {
+      if (activeAttempt.value === value) {
+        if (showError) {
+          activeAttempt.showError = true
+          setSubmitting(true)
+        }
+      } else {
+        queuedAttemptRef.current = { value, showError }
+      }
+      return
+    }
 
-  const verify = useCallback(async (value: string): Promise<void> => {
-    if (!onUnlock || checking || error || submittingRef.current || value.length < 6 || value.length > 12) return
-    submittingRef.current = true
-    setSubmitting(true)
+    const attempt: PinVerificationAttempt = { value, showError }
+    activeAttemptRef.current = attempt
+    if (showError) setSubmitting(true)
     try {
       const response = await window.api.verifyAccessPin(value)
-      if (pinRef.current !== value) return
-      if (!response.ok) {
+      const currentPin = pinRef.current
+      const stillCurrent = currentPin === value
+      const currentPinExtendsAttempt = !showError && currentPin.startsWith(value)
+      if (response.ok && (stillCurrent || currentPinExtendsAttempt)) {
+        onUnlock()
+      } else if (!response.ok && attempt.showError && stillCurrent) {
         setMessage(response.error?.message ?? 'رمز ورود درست نیست.')
-        return
       }
-      onUnlock()
     } catch (cause) {
-      if (pinRef.current === value) {
+      if (attempt.showError && pinRef.current === value) {
         setMessage(cause instanceof Error ? cause.message : 'تأیید رمز ورود ناموفق بود.')
       }
     } finally {
-      submittingRef.current = false
-      setSubmitting(false)
-      const currentPin = pinRef.current
-      if (currentPin !== value && currentPin.length >= 6 && currentPin.length <= 12) {
-        verifyTimerRef.current = window.setTimeout(() => {
-          void verify(currentPin)
-        }, 600)
+      if (activeAttemptRef.current === attempt) activeAttemptRef.current = null
+      if (attempt.showError) setSubmitting(false)
+
+      const queuedAttempt = queuedAttemptRef.current
+      queuedAttemptRef.current = null
+      if (queuedAttempt) {
+        void verify(queuedAttempt.value, queuedAttempt.showError)
+      } else {
+        const currentPin = pinRef.current
+        if (pinLength && currentPin.length >= pinLength) {
+          const currentCandidate = currentPin.slice(0, pinLength)
+          if (currentCandidate !== value) void verify(currentCandidate)
+        }
       }
     }
-  }, [checking, error, onUnlock])
+  }, [checking, error, onUnlock, pinLength])
 
   useEffect(() => {
-    if (pin.length < 6 || pin.length > 12) return
-    verifyTimerRef.current = window.setTimeout(() => {
-      void verify(pin)
-    }, 600)
-    return () => {
-      if (verifyTimerRef.current !== null) window.clearTimeout(verifyTimerRef.current)
-      verifyTimerRef.current = null
-    }
-  }, [pin, verify])
+    if (pinLength && pin.length === pinLength) void verify(pin)
+  }, [pin, pinLength, verify])
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    if (verifyTimerRef.current !== null) window.clearTimeout(verifyTimerRef.current)
-    void verify(pin)
+    void verify(pin, true)
   }
 
   return (
@@ -109,7 +128,7 @@ export function AccessGate({ checking = false, error, onRetry, onUnlock }: Acces
               type="submit"
               aria-label={submitting ? 'در حال بررسی رمز' : 'ورود'}
               title="ورود"
-              disabled={submitting || pin.length < 6}
+              disabled={submitting || pin.length === 0}
               className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border border-rose-200/20 bg-gradient-to-br from-rose-500 to-red-800 text-white shadow-[0_6px_22px_rgba(195,22,38,0.3)] transition hover:from-rose-400 hover:to-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200/60 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowLeft size={18} />

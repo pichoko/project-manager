@@ -9,11 +9,17 @@ import { listUpcomingInstallments } from './services/installmentService'
 import { initializeAppLogger } from './services/appLogger'
 import { isAccessAuthenticated } from './services/authService'
 import { startMobileAccessServer, stopMobileAccessServer } from './services/mobileAccessService'
+import { initializeWindowBehavior, showMainWindow } from './services/windowBehaviorService'
+import {
+  setHolidayCalendarUpdateNotifier,
+  startIranianHolidayCalendarSync
+} from './services/iranianHolidayCalendarService'
 
 let notifiedDayKey = ''
 const notifiedInstallments = new Set<string>()
 
 app.commandLine.appendSwitch('force_high_performance_gpu')
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
 function notifyDueInstallments(window: BrowserWindow): void {
   try {
@@ -97,7 +103,19 @@ function createWindow(): BrowserWindow {
   return mainWindow
 }
 
-app.whenReady().then(() => {
+function createManagedWindow(): BrowserWindow {
+  const window = createWindow()
+  initializeWindowBehavior(window)
+  return window
+}
+
+if (hasSingleInstanceLock) {
+  app.on('second-instance', () => showMainWindow())
+} else {
+  app.quit()
+}
+
+if (hasSingleInstanceLock) app.whenReady().then(() => {
   initializeAppLogger()
   electronApp.setAppUserModelId('com.projectmanager.app')
 
@@ -117,7 +135,16 @@ app.whenReady().then(() => {
     void runAutoBackupIfNeeded()
   }, 6 * 60 * 60 * 1000)
 
-  const mainWindow = createWindow()
+  const mainWindow = createManagedWindow()
+  setHolidayCalendarUpdateNotifier(() => {
+    if (!mainWindow.isDestroyed()) mainWindow.webContents.send('calendar:holidaysUpdated')
+  })
+  const calendarYears = (): number[] => {
+    const currentYear = new Date().getFullYear()
+    return [currentYear, currentYear + 1]
+  }
+  startIranianHolidayCalendarSync(calendarYears())
+  setInterval(() => startIranianHolidayCalendarSync(calendarYears()), 15 * 60 * 1000)
   notifyDueInstallments(mainWindow)
   setInterval(() => {
     if (!mainWindow.isDestroyed()) notifyDueInstallments(mainWindow)
@@ -131,7 +158,11 @@ app.whenReady().then(() => {
   }
 
   app.on('activate', function () {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createManagedWindow()
+    } else {
+      showMainWindow()
+    }
   })
 })
 

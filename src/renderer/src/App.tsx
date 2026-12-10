@@ -16,6 +16,7 @@ import { PaymentsPage } from '@renderer/features/finance/PaymentsPage'
 function App(): JSX.Element {
   const [access, setAccess] = useState<'checking' | 'locked' | 'unlocked'>('checking')
   const [accessError, setAccessError] = useState<string | null>(null)
+  const [pinLength, setPinLength] = useState<number | null>(null)
 
   const checkAccess = async (): Promise<void> => {
     setAccess('checking')
@@ -26,6 +27,7 @@ function App(): JSX.Element {
         setAccessError(response.error?.message ?? 'بررسی وضعیت رمز برنامه ناموفق بود.')
         return
       }
+      setPinLength(response.data.pinLength)
       setAccess(response.data.pinConfigured ? 'locked' : 'unlocked')
     } catch (cause) {
       setAccessError(cause instanceof Error ? cause.message : 'بررسی وضعیت رمز برنامه ناموفق بود.')
@@ -36,9 +38,31 @@ function App(): JSX.Element {
     void checkAccess()
   }, [])
 
+  useEffect(() => window.api.onAccessLocked((length) => {
+    setPinLength(length)
+    setAccessError(null)
+    setAccess('locked')
+  }), [])
+
+  const lockApp = async (): Promise<string | null> => {
+    try {
+      const response = await window.api.lockAccess()
+      if (!response.ok || !response.data) {
+        return response.error?.message ?? 'قفل‌کردن برنامه ناموفق بود.'
+      }
+      setPinLength(response.data.pinLength)
+      setAccessError(null)
+      setAccess('locked')
+      return null
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : 'قفل‌کردن برنامه ناموفق بود.'
+    }
+  }
+
   if (access === 'checking' || accessError) {
     return (
       <AccessGate
+        pinLength={pinLength}
         checking={access === 'checking'}
         error={accessError}
         onRetry={() => void checkAccess()}
@@ -46,12 +70,12 @@ function App(): JSX.Element {
     )
   }
   if (access === 'locked') {
-    return <AccessGate onUnlock={() => setAccess('unlocked')} />
+    return <AccessGate pinLength={pinLength} onUnlock={() => setAccess('unlocked')} />
   }
 
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route element={<AppShell onLock={lockApp} />}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/reminders" element={<RemindersPage />} />

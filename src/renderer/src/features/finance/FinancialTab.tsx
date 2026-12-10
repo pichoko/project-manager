@@ -66,7 +66,8 @@ const eventSchema = z
     }
   })
 
-type EventFormValues = z.infer<typeof eventSchema>
+type EventFormInput = z.input<typeof eventSchema>
+type EventFormValues = z.output<typeof eventSchema>
 
 export function FinancialTab({
   project,
@@ -106,7 +107,7 @@ export function FinancialTab({
     reset,
     setValue,
     formState: { errors, isSubmitting }
-  } = useForm<EventFormValues>({
+  } = useForm<EventFormInput, unknown, EventFormValues>({
     resolver: zodResolver(eventSchema),
     defaultValues: { eventType: 'payment', discountMode: 'fixed', eventDate: todayAsIso() }
   })

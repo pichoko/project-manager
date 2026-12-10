@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { Button } from '@renderer/shared/ui/Button'
 import { Card } from '@renderer/shared/ui/Card'
 import { DualDate } from '@renderer/shared/ui/DualDate'
 import { daysInJalaliMonth, JALALI_MONTH_NAMES, todayAsIso, toGregorian, toJalali } from '@renderer/shared/jalali'
+import { isIranianNonWorkingDate, useIranianHolidays } from '@renderer/shared/useIranianHolidays'
 import type { ProjectRecord } from '@renderer/env'
 
 const weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
@@ -50,6 +51,8 @@ export function ProjectsCalendar({
   }, [projects, archivedStatusId])
 
   const monthStart = toGregorian(year, month, 1)
+  const monthEnd = toGregorian(year, month, daysInJalaliMonth(year, month))
+  const holidays = useIranianHolidays([...new Set([monthStart.gy, monthEnd.gy])])
   const firstWeekday = (new Date(Date.UTC(monthStart.gy, monthStart.gm - 1, monthStart.gd)).getUTCDay() + 1) % 7
   const dayCount = daysInJalaliMonth(year, month)
   const totalCells = Math.ceil((firstWeekday + dayCount) / 7) * 7
@@ -112,37 +115,67 @@ export function ProjectsCalendar({
             const date = toIsoDate(year, month, day)
             const count = projectsByDate.get(date)?.length ?? 0
             const selected = date === selectedDate
+            const isNonWorking = isIranianNonWorkingDate(date, holidays.dates)
             return (
               <button
                 key={date}
                 type="button"
-                aria-label={`${toPersian(day)}، ${count.toLocaleString('fa-IR')} پروژه`}
+                aria-label={`${toPersian(day)}${isNonWorking ? '، تعطیل یا غیرکاری' : ''}، ${count.toLocaleString('fa-IR')} پروژه`}
                 aria-pressed={selected}
+                title={isNonWorking ? 'تعطیل رسمی یا روز غیرکاری' : undefined}
                 onClick={() => setSelectedDate(date)}
                 className={`relative flex aspect-square min-h-7 flex-col items-center justify-center rounded-md text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 ${
                   selected
-                    ? 'bg-emerald-500 text-neutral-950'
+                    ? `bg-emerald-500 text-neutral-950 ${isNonWorking ? 'ring-1 ring-rose-400' : ''}`
                     : date === today
-                      ? 'border border-emerald-400/50 text-emerald-200 hover:bg-emerald-400/10'
-                      : 'text-neutral-300 hover:bg-neutral-800'
+                      ? `border border-emerald-400/50 ${isNonWorking ? 'text-rose-300' : 'text-emerald-200'} hover:bg-emerald-400/10`
+                      : isNonWorking
+                        ? 'text-rose-300 hover:bg-rose-400/10'
+                        : 'text-neutral-300 hover:bg-neutral-800'
                 }`}
               >
                 {toPersian(day)}
                 {count > 0 && (
                   <span className={`absolute bottom-1 h-1 w-1 rounded-full ${selected ? 'bg-neutral-950' : 'bg-sky-300'}`} />
                 )}
+                {isNonWorking && count === 0 && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-rose-400" />}
               </button>
             )
           })}
         </div>
 
-        <div className="mt-3 flex items-center justify-between border-t border-neutral-800 pt-2.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800 pt-2.5">
           <span className="flex items-center gap-1.5 text-[10px] text-neutral-500">
             <i className="h-2 w-2 rounded-full bg-sky-300" />
             پرونده‌ی ثبت‌شده
           </span>
+          <span className="flex items-center gap-1.5 text-[10px] text-neutral-500">
+            <i className="h-2 w-2 rounded-full bg-rose-400" />
+            تعطیل رسمی یا پنجشنبه/جمعه
+          </span>
           <Button type="button" variant="secondary" className="py-1.5 text-xs" onClick={goToToday}>
             امروز
+          </Button>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-neutral-800 pt-2">
+          <p role="status" className={`text-[10px] ${
+            holidays.status === 'error' ? 'text-amber-300' : 'text-neutral-500'
+          }`}>
+            {holidays.status === 'loading'
+              ? 'در حال بررسی تقویم تعطیلات...'
+              : holidays.status === 'error'
+                ? 'به‌روزرسانی آنلاین در دسترس نیست؛ از داده‌ی ذخیره‌شده استفاده می‌شود.'
+                : 'تقویم تعطیلات به‌روز است.'}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            className="shrink-0 gap-1 py-1.5 text-[10px] text-brand-200"
+            disabled={holidays.refreshing || holidays.status === 'loading'}
+            onClick={() => void holidays.refresh()}
+          >
+            <RefreshCw size={12} className={holidays.refreshing ? 'animate-spin' : ''} />
+            {holidays.refreshing || holidays.status === 'loading' ? 'در حال بررسی' : 'به‌روزرسانی تعطیلات'}
           </Button>
         </div>
       </Card>

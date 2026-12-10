@@ -7,54 +7,21 @@ import { InlineQuestion } from '@renderer/shared/ui/InlineQuestion'
 import type { ProjectRecord, SettingItem } from '@renderer/env'
 import { ProjectsCalendar } from './ProjectsCalendar'
 import { ProjectCsvImport } from './ProjectCsvImport'
-
-type ProjectView = 'table' | 'board' | 'calendar'
-type ProjectOrder = 'default' | 'oldest' | 'newest'
-type OptionalProjectColumn = 'ownerName' | 'projectName' | 'city' | 'initialArea' | 'status' | 'description'
-type RowDensity = 'comfortable' | 'compact'
-type UndoableField = 'statusId' | 'stageId'
-
-const OPTIONAL_PROJECT_COLUMNS: Array<{ id: OptionalProjectColumn; label: string }> = [
-  { id: 'ownerName', label: 'مالک' },
-  { id: 'projectName', label: 'کسر سهمیه‌کننده' },
-  { id: 'city', label: 'شهر' },
-  { id: 'initialArea', label: 'متراژ' },
-  { id: 'status', label: 'وضعیت' },
-  { id: 'description', label: 'توضیحات' }
-]
-const DEFAULT_PROJECT_COLUMNS: OptionalProjectColumn[] = OPTIONAL_PROJECT_COLUMNS.map((column) => column.id)
-const COMPACT_PROJECT_COLUMNS: OptionalProjectColumn[] = ['ownerName', 'projectName', 'initialArea']
-
-function savedProjectColumns(): OptionalProjectColumn[] {
-  try {
-    const stored = JSON.parse(localStorage.getItem('manageOS.projects.columns') ?? 'null') as unknown
-    if (!Array.isArray(stored)) {
-      localStorage.setItem('manageOS.projects.columns-version', '3')
-      return DEFAULT_PROJECT_COLUMNS
-    }
-    const columns = [...new Set(stored.filter((id): id is OptionalProjectColumn =>
-      OPTIONAL_PROJECT_COLUMNS.some((column) => column.id === id)
-    ))]
-    if (localStorage.getItem('manageOS.projects.columns-version') !== '3') {
-      if (!columns.includes('description')) columns.push('description')
-      localStorage.setItem('manageOS.projects.columns-version', '3')
-    }
-    return columns
-  } catch {
-    return DEFAULT_PROJECT_COLUMNS
-  }
-}
-interface UndoableChange {
-  projectId: string
-  projectLabel: string
-  field: UndoableField
-  previousId: string
-}
-
-function savedView(): ProjectView {
-  const value = localStorage.getItem('manageOS.projects.view')
-  return value === 'board' || value === 'calendar' ? value : 'table'
-}
+import {
+  COMPACT_PROJECT_COLUMNS,
+  OPTIONAL_PROJECT_COLUMNS,
+  PROJECT_LIST_PREFERENCE_KEYS,
+  getSavedProjectColumns,
+  getSavedProjectGroupBy,
+  getSavedProjectOrder,
+  getSavedProjectView,
+  getSavedRowDensity,
+  type OptionalProjectColumn,
+  type ProjectOrder,
+  type ProjectView,
+  type RowDensity,
+  type UndoableChange
+} from './projectListPreferences'
 
 interface ProjectListProps {
   onCreateNew: () => void
@@ -63,9 +30,9 @@ interface ProjectListProps {
 
 export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): JSX.Element {
   const [projects, setProjects] = useState<ProjectRecord[]>([])
-  const [search, setSearch] = useState(() => localStorage.getItem('manageOS.projects.search') ?? '')
-  const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem('manageOS.projects.status') ?? '')
-  const [needsAttention, setNeedsAttention] = useState(() => localStorage.getItem('manageOS.projects.attention') === 'true')
+  const [search, setSearch] = useState(() => localStorage.getItem(PROJECT_LIST_PREFERENCE_KEYS.search) ?? '')
+  const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem(PROJECT_LIST_PREFERENCE_KEYS.status) ?? '')
+  const [needsAttention, setNeedsAttention] = useState(() => localStorage.getItem(PROJECT_LIST_PREFERENCE_KEYS.attention) === 'true')
   const [attentionProjectIds, setAttentionProjectIds] = useState<Set<string> | null>(null)
   const [attentionLoading, setAttentionLoading] = useState(false)
   const [showDeleted, setShowDeleted] = useState(false)
@@ -74,19 +41,12 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
   const [confirmPurgeArchive, setConfirmPurgeArchive] = useState(false)
   const [confirmPurgeProjectId, setConfirmPurgeProjectId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState<ProjectView>(savedView)
-  const [projectOrder, setProjectOrder] = useState<ProjectOrder>(() => {
-    const savedOrder = localStorage.getItem('manageOS.projects.order')
-    return savedOrder === 'oldest' || savedOrder === 'newest' ? savedOrder : 'default'
-  })
-  const [visibleColumns, setVisibleColumns] = useState<OptionalProjectColumn[]>(savedProjectColumns)
-  const [rowDensity, setRowDensity] = useState<RowDensity>(() =>
-    localStorage.getItem('manageOS.projects.row-density') === 'compact' ? 'compact' : 'comfortable'
-  )
+  const [view, setView] = useState<ProjectView>(getSavedProjectView)
+  const [projectOrder, setProjectOrder] = useState<ProjectOrder>(getSavedProjectOrder)
+  const [visibleColumns, setVisibleColumns] = useState<OptionalProjectColumn[]>(getSavedProjectColumns)
+  const [rowDensity, setRowDensity] = useState<RowDensity>(getSavedRowDensity)
   const [columnPickerOpen, setColumnPickerOpen] = useState(false)
-  const [groupBy, setGroupBy] = useState<'status' | 'stage'>(() =>
-    localStorage.getItem('manageOS.projects.groupBy') === 'stage' ? 'stage' : 'status'
-  )
+  const [groupBy, setGroupBy] = useState<'status' | 'stage'>(getSavedProjectGroupBy)
   const [statuses, setStatuses] = useState<SettingItem[]>([])
   const [stages, setStages] = useState<SettingItem[]>([])
   const [movingProjectId, setMovingProjectId] = useState<string | null>(null)
@@ -96,28 +56,28 @@ export function ProjectList({ onCreateNew, onOpenProject }: ProjectListProps): J
   const [undoableChange, setUndoableChange] = useState<UndoableChange | null>(null)
 
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.search', search)
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.search, search)
   }, [search])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.status', statusFilter)
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.status, statusFilter)
   }, [statusFilter])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.attention', String(needsAttention))
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.attention, String(needsAttention))
   }, [needsAttention])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.view', view)
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.view, view)
   }, [view])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.order', projectOrder)
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.order, projectOrder)
   }, [projectOrder])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.columns', JSON.stringify(visibleColumns))
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.columns, JSON.stringify(visibleColumns))
   }, [visibleColumns])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.row-density', rowDensity)
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.rowDensity, rowDensity)
   }, [rowDensity])
   useEffect(() => {
-    localStorage.setItem('manageOS.projects.groupBy', groupBy)
+    localStorage.setItem(PROJECT_LIST_PREFERENCE_KEYS.groupBy, groupBy)
   }, [groupBy])
   useEffect(() => {
     if (!undoableChange) return

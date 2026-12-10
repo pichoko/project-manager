@@ -4,6 +4,7 @@ import { Button } from '@renderer/shared/ui/Button'
 import { Card } from '@renderer/shared/ui/Card'
 import { CollapsibleSection } from '@renderer/shared/ui/CollapsibleSection'
 import { DualDate } from '@renderer/shared/ui/DualDate'
+import { isIranianNonWorkingDate, useIranianHolidays } from '@renderer/shared/useIranianHolidays'
 import {
   daysInJalaliMonth,
   JALALI_MONTH_NAMES,
@@ -60,6 +61,8 @@ export function ReminderCalendar(): JSX.Element {
   }, [])
 
   const monthStart = toGregorian(visibleYear, visibleMonth, 1)
+  const monthEnd = toGregorian(visibleYear, visibleMonth, daysInJalaliMonth(visibleYear, visibleMonth))
+  const holidays = useIranianHolidays([...new Set([monthStart.gy, monthEnd.gy])])
   const firstWeekday = (new Date(Date.UTC(monthStart.gy, monthStart.gm - 1, monthStart.gd)).getUTCDay() + 1) % 7
   const dayCount = daysInJalaliMonth(visibleYear, visibleMonth)
   const calendarDays = [
@@ -122,19 +125,23 @@ export function ReminderCalendar(): JSX.Element {
               const dayReminders = remindersByDate.get(date) ?? []
               const isSelected = selectedDate === date
               const isToday = today === date
+              const isNonWorking = isIranianNonWorkingDate(date, holidays.dates)
               return (
                 <button
                   key={date}
                   type="button"
-                  aria-label={`${toPersian(day)}، ${dayReminders.length.toLocaleString('fa-IR')} یادآور`}
+                  aria-label={`${toPersian(day)}${isNonWorking ? '، تعطیل یا غیرکاری' : ''}، ${dayReminders.length.toLocaleString('fa-IR')} یادآور`}
                   aria-pressed={isSelected}
+                  title={isNonWorking ? 'تعطیل رسمی یا روز غیرکاری' : undefined}
                   onClick={() => setSelectedDate(date)}
                   className={`relative flex aspect-square min-h-9 flex-col items-center justify-center rounded-xl text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 ${
                     isSelected
-                      ? 'bg-brand-500 text-white shadow-sm shadow-brand-950/30'
+                      ? `bg-brand-500 text-white shadow-sm shadow-brand-950/30 ${isNonWorking ? 'ring-1 ring-rose-400' : ''}`
                       : isToday
-                        ? 'border border-brand-400/50 text-brand-200 hover:bg-brand-400/10'
-                        : 'text-neutral-300 hover:bg-neutral-800'
+                        ? `border border-brand-400/50 ${isNonWorking ? 'text-rose-300' : 'text-brand-200'} hover:bg-brand-400/10`
+                        : isNonWorking
+                          ? 'text-rose-300 hover:bg-rose-400/10'
+                          : 'text-neutral-300 hover:bg-neutral-800'
                   }`}
                 >
                   {toPersian(day)}
@@ -145,6 +152,9 @@ export function ReminderCalendar(): JSX.Element {
                       }`}
                     />
                   )}
+                  {isNonWorking && dayReminders.length === 0 && (
+                    <span className="absolute bottom-1 h-1 w-1 rounded-full bg-rose-400" />
+                  )}
                 </button>
               )
             })}
@@ -152,6 +162,28 @@ export function ReminderCalendar(): JSX.Element {
           <div className="mt-4 flex flex-wrap gap-4 border-t border-neutral-800 pt-3 text-[10px] text-neutral-500">
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-brand-400" /> یادآور ثبت‌شده</span>
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-400" /> پیگیری فوری</span>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-300" /> تعطیل رسمی یا پنجشنبه/جمعه</span>
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-neutral-800 pt-2">
+            <p role="status" className={`text-[10px] ${
+              holidays.status === 'error' ? 'text-amber-300' : 'text-neutral-500'
+            }`}>
+              {holidays.status === 'loading'
+                ? 'در حال بررسی تقویم تعطیلات...'
+                : holidays.status === 'error'
+                  ? 'به‌روزرسانی آنلاین در دسترس نیست؛ از داده‌ی ذخیره‌شده استفاده می‌شود.'
+                  : 'تقویم تعطیلات به‌روز است.'}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              className="shrink-0 gap-1 py-1.5 text-[10px] text-brand-200"
+              disabled={holidays.refreshing || holidays.status === 'loading'}
+              onClick={() => void holidays.refresh()}
+            >
+              <RefreshCw size={12} className={holidays.refreshing ? 'animate-spin' : ''} />
+              {holidays.refreshing || holidays.status === 'loading' ? 'در حال بررسی' : 'به‌روزرسانی تعطیلات'}
+            </Button>
           </div>
         </Card>
 

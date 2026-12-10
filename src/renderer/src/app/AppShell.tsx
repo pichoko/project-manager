@@ -124,7 +124,11 @@ function getPageGuide(pathname: string): PageGuideContent {
   }
 }
 
-export function AppShell(): JSX.Element {
+interface AppShellProps {
+  onLock: () => Promise<string | null>
+}
+
+export function AppShell({ onLock }: AppShellProps): JSX.Element {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   useEffect(() => window.api.onAppNavigate((path) => navigate(path)), [navigate])
@@ -169,7 +173,7 @@ export function AppShell(): JSX.Element {
         <div className="app-shell-glow app-shell-glow-one" />
         <div className="app-shell-glow app-shell-glow-two" />
       </div>
-      <Sidebar />
+      <Sidebar onLock={onLock} />
       <FloatingCalculator />
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-[linear-gradient(180deg,rgba(10,13,19,0.96),rgba(9,11,17,0.98))]">
         <header className="z-10 flex min-h-[56px] flex-shrink-0 items-center justify-between gap-3 border-b border-white/5 bg-[#0c1017]/70 px-4 backdrop-blur-xl sm:px-6">

@@ -5,6 +5,7 @@ import {
   deleteProject,
   getProject,
   getProjectStatusStageHistory,
+  getProjectStageDurations,
   listDeletedProjects,
   listProjects,
   purgeArchivedProject,
@@ -14,10 +15,12 @@ import {
   updateProject,
   updateLatestProjectStatusStageHistoryDate,
   updateProjectStatusStageHistoryDate,
+  updateProjectStageDurations,
   updateQuotaDeduction,
   type ChangeStatusStageInput,
   type CreateProjectRequest,
-  type UpdateQuotaDeductionRequest
+  type UpdateQuotaDeductionRequest,
+  type ProjectStageDurationInput
 } from '../services/projectService'
 import type { CreateProjectInput } from '../database/repositories/projects'
 
@@ -119,6 +122,53 @@ export function registerProjectsIpc(): void {
       return { ok: false, error: { code: 'DB_ERROR', message: 'خطا در دریافت تاریخچه' } }
     }
   })
+
+  ipcMain.handle('projects:stageDurations', (_event, id: string) => {
+    try {
+      return { ok: true, data: getProjectStageDurations(id) }
+    } catch (error) {
+      console.error(error)
+      return {
+        ok: false,
+        error: {
+          code: 'PROJECT_STAGE_DURATIONS_ERROR',
+          message: error instanceof Error ? error.message : 'خطا در دریافت مدت مراحل پروژه'
+        }
+      }
+    }
+  })
+
+  ipcMain.handle(
+    'projects:updateStageDurations',
+    (_event, id: string, durations: ProjectStageDurationInput[]) => {
+      try {
+        if (
+          !Array.isArray(durations) ||
+          durations.some((duration) =>
+            !duration ||
+            typeof duration.stageId !== 'string' ||
+            (duration.allowedWorkdays !== null && typeof duration.allowedWorkdays !== 'number')
+          )
+        ) {
+          return {
+            ok: false,
+            error: { code: 'VALIDATION', message: 'اطلاعات مدت مراحل معتبر نیست.' }
+          }
+        }
+        updateProjectStageDurations(id, durations)
+        return { ok: true }
+      } catch (error) {
+        console.error(error)
+        return {
+          ok: false,
+          error: {
+            code: 'UPDATE_PROJECT_STAGE_DURATIONS_ERROR',
+            message: error instanceof Error ? error.message : 'ذخیره‌ی مدت مراحل ناموفق بود.'
+          }
+        }
+      }
+    }
+  )
 
   ipcMain.handle(
     'projects:updateStatusStageHistoryDate',

@@ -42,6 +42,11 @@ export function StatusStageTab({ project, onUpdated }: StatusStageTabProps): JSX
   const [historyDate, setHistoryDate] = useState('')
   const [historySaving, setHistorySaving] = useState(false)
   const [historyError, setHistoryError] = useState<string | null>(null)
+  const [stageDurations, setStageDurations] = useState<Record<string, string>>({})
+  const [durationsLoading, setDurationsLoading] = useState(true)
+  const [durationsSaving, setDurationsSaving] = useState(false)
+  const [durationsMessage, setDurationsMessage] = useState<string | null>(null)
+  const [durationsError, setDurationsError] = useState<string | null>(null)
 
   const loadHistory = (): void => {
     window.api.getProjectStatusStageHistory(project.id).then((res) => {
@@ -50,15 +55,65 @@ export function StatusStageTab({ project, onUpdated }: StatusStageTabProps): JSX
   }
 
   useEffect(() => {
+    let active = true
+    setDurationsLoading(true)
+    setDurationsError(null)
     window.api.listSettings('status').then((res) => {
-      if (res.ok && res.data) setStatuses(res.data)
+      if (active && res.ok && res.data) setStatuses(res.data)
     })
     window.api.listSettings('stage').then((res) => {
-      if (res.ok && res.data) setStages(res.data)
+      if (active && res.ok && res.data) setStages(res.data)
+    })
+    window.api.listProjectStageDurations(project.id).then((res) => {
+      if (!active) return
+      if (res.ok && res.data) {
+        setStageDurations(Object.fromEntries(
+          res.data.map((duration) => [duration.stageId, String(duration.allowedWorkdays)])
+        ))
+        setDurationsError(null)
+      } else {
+        setDurationsError(res.error?.message ?? 'دریافت زمان مجاز مراحل ناموفق بود.')
+      }
+      setDurationsLoading(false)
+    }).catch((cause: unknown) => {
+      if (!active) return
+      setDurationsError(cause instanceof Error ? cause.message : 'دریافت زمان مجاز مراحل ناموفق بود.')
+      setDurationsLoading(false)
     })
     loadHistory()
+    return () => {
+      active = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id])
+
+  const handleSaveStageDurations = async (): Promise<void> => {
+    setDurationsSaving(true)
+    setDurationsMessage(null)
+    setDurationsError(null)
+    try {
+      const result = await window.api.updateProjectStageDurations(
+        project.id,
+        stages.map((stage) => {
+          const value = stageDurations[stage.id]?.trim() ?? ''
+          return {
+            stageId: stage.id,
+            allowedWorkdays: value ? Number(value) : null
+          }
+        })
+      )
+      if (!result.ok) {
+        setDurationsError(result.error?.message ?? 'ذخیره‌ی زمان مراحل ناموفق بود.')
+        return
+      }
+      setDurationsMessage('زمان مراحل ذخیره شد؛ برای به‌روزرسانی نمودار داشبورد، آن صفحه را دوباره باز کنید.')
+      onUpdated()
+    } catch (cause) {
+      setDurationsError(cause instanceof Error ? cause.message : 'ذخیره‌ی زمان مراحل ناموفق بود.')
+    } finally {
+      setDurationsSaving(false)
+    }
+  }
 
   const handleSaveStatusStage = async (): Promise<void> => {
     setSaving(true)
@@ -238,6 +293,60 @@ export function StatusStageTab({ project, onUpdated }: StatusStageTabProps): JSX
           </Button>
         </div>
       </Card>
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="مدت مجاز هر مرحله"
+        description="تنظیم زمان هدف برای نمایش موعد خودکار در داشبورد"
+        guide="برای هر مرحله، تعداد روز کاری مجاز را جداگانه وارد کنید. خالی‌گذاشتن مقدار یعنی برای آن مرحله موعد خودکار ساخته نمی‌شود. پنجشنبه، جمعه و تعطیلات رسمی ایران روز کاری محسوب نمی‌شوند."
+        icon={CalendarClock}
+        nested
+      >
+        <Card className="space-y-3">
+          <p className="text-xs leading-5 text-neutral-500">
+            مدت‌ها فقط برای همین پروژه ذخیره می‌شوند. شمارش از تاریخ آخرین ورود پروژه به مرحله‌ی فعلی آغاز می‌شود؛ اگر سابقه‌ای موجود نباشد، تاریخ ثبت پروژه مبناست.
+          </p>
+          {durationsLoading ? (
+            <p className="py-3 text-center text-xs text-neutral-500">در حال دریافت تنظیمات زمان مراحل...</p>
+          ) : durationsError && stages.length === 0 ? (
+            <p role="alert" className="text-xs text-rose-300">{durationsError}</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {stages.map((stage) => (
+                <label key={stage.id} className="space-y-1.5 text-xs text-neutral-300">
+                  <span>{stage.name}</span>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      step={1}
+                      inputMode="numeric"
+                      value={stageDurations[stage.id] ?? ''}
+                      onChange={(event) => {
+                        setStageDurations((current) => ({ ...current, [stage.id]: event.target.value }))
+                        setDurationsMessage(null)
+                      }}
+                      placeholder="بدون محدودیت"
+                    />
+                    <span className="shrink-0 text-[10px] text-neutral-500">روز کاری</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          )}
+          {durationsError && stages.length > 0 && <p role="alert" className="text-xs text-rose-300">{durationsError}</p>}
+          <div className="flex items-center justify-end gap-3">
+            {durationsMessage && <span role="status" className="text-xs text-emerald-400">{durationsMessage}</span>}
+            <Button
+              type="button"
+              onClick={() => void handleSaveStageDurations()}
+              disabled={durationsLoading || durationsSaving || stages.length === 0}
+            >
+              {durationsSaving ? 'در حال ذخیره...' : 'ذخیره‌ی مدت مراحل'}
+            </Button>
+          </div>
+        </Card>
       </CollapsibleSection>
 
       <CollapsibleSection title="تاریخ کسر سهمیه" description="ثبت مسئول و تاریخ کسر سهمیه" guide="نام مسئول کسر سهمیه و تاریخ مربوط را وارد کنید؛ تاریخ با تقویم شمسی انتخاب می‌شود. این اطلاعات از تاریخچه‌ی تغییر وضعیت جداست." icon={CalendarClock} nested>

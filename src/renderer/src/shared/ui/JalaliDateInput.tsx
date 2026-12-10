@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import {
   daysInJalaliMonth,
   formatJalali,
@@ -9,6 +9,7 @@ import {
   toGregorian,
   toJalali
 } from '../jalali'
+import { isIranianNonWorkingDate, useIranianHolidays } from '../useIranianHolidays'
 
 interface JalaliDateInputProps {
   /** Dates are stored as Gregorian ISO strings for compatibility with the database. */
@@ -53,6 +54,8 @@ export function JalaliDateInput({
   const [position, setPosition] = useState({ top: 0, right: 12 })
   const dayCount = daysInJalaliMonth(visibleYear, visibleMonth)
   const monthStart = toGregorian(visibleYear, visibleMonth, 1)
+  const monthEnd = toGregorian(visibleYear, visibleMonth, dayCount)
+  const holidays = useIranianHolidays([...new Set([monthStart.gy, monthEnd.gy])])
   const firstWeekday = (new Date(Date.UTC(monthStart.gy, monthStart.gm - 1, monthStart.gd)).getUTCDay() + 1) % 7
   const calendarDays = [
     ...Array.from({ length: firstWeekday }, () => null),
@@ -230,29 +233,60 @@ export function JalaliDateInput({
                 day === null ? (
                   <span key={`empty-${index}`} />
                 ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-pressed={
+                  (() => {
+                    const isoDate = toIsoDate(visibleYear, visibleMonth, day)
+                    const isNonWorking = isIranianNonWorkingDate(isoDate, holidays.dates)
+                    const isSelected =
                       selected?.jy === visibleYear &&
                       selected.jm === visibleMonth &&
                       selected.jd === day
-                    }
-                    onClick={() => selectDay(day)}
-                    className={`flex h-9 items-center justify-center rounded-lg text-xs transition-colors ${
-                      selected?.jy === visibleYear &&
-                      selected.jm === visibleMonth &&
-                      selected.jd === day
-                        ? 'bg-brand-500 font-semibold text-white'
-                        : today.jy === visibleYear && today.jm === visibleMonth && today.jd === day
-                          ? 'border border-brand-400/50 text-brand-300'
-                          : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
-                    }`}
-                  >
-                    {persianNumber(day)}
-                  </button>
+                    const isToday = today.jy === visibleYear && today.jm === visibleMonth && today.jd === day
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-pressed={isSelected}
+                        aria-label={`${persianNumber(day)}${isNonWorking ? '، روز تعطیل یا غیرکاری' : ''}`}
+                        title={isNonWorking ? 'تعطیل رسمی یا روز غیرکاری' : undefined}
+                        onClick={() => selectDay(day)}
+                        className={`relative flex h-9 items-center justify-center rounded-lg text-xs transition-colors ${
+                          isSelected
+                            ? `bg-brand-500 font-semibold text-white ${isNonWorking ? 'ring-1 ring-rose-400' : ''}`
+                            : isToday
+                              ? `border border-brand-400/50 ${isNonWorking ? 'text-rose-300' : 'text-brand-300'}`
+                              : isNonWorking
+                                ? 'text-rose-300 hover:bg-rose-400/10 hover:text-rose-200'
+                                : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
+                        }`}
+                      >
+                        {persianNumber(day)}
+                        {isNonWorking && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-rose-400" />}
+                      </button>
+                    )
+                  })()
                 )
               )}
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-800 pt-2">
+              <p role="status" className={`text-[9px] leading-4 ${
+                holidays.status === 'error' ? 'text-amber-300' : 'text-neutral-500'
+              }`}>
+                {holidays.status === 'loading'
+                  ? 'در حال بررسی تقویم آنلاین...'
+                  : holidays.status === 'error'
+                    ? 'اینترنت در دسترس نیست؛ داده‌ی ذخیره‌شده نمایش داده می‌شود.'
+                    : 'تعطیلات رسمی و پنجشنبه/جمعه با قرمز مشخص شده‌اند.'}
+              </p>
+              <button
+                type="button"
+                disabled={holidays.refreshing || holidays.status === 'loading'}
+                onClick={() => void holidays.refresh()}
+                className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[9px] font-medium text-brand-200 transition-colors hover:bg-brand-300/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={holidays.refreshing ? 'animate-spin' : ''} />
+                {holidays.refreshing || holidays.status === 'loading' ? 'در حال بررسی' : 'به‌روزرسانی'}
+              </button>
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-neutral-800 pt-3">

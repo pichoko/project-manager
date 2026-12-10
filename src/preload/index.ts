@@ -7,6 +7,12 @@ import { electronAPI } from '@electron-toolkit/preload'
 const api = {
   getAccessPinStatus: () => ipcRenderer.invoke('auth:status'),
   verifyAccessPin: (pin: string) => ipcRenderer.invoke('auth:verify', pin),
+  lockAccess: () => ipcRenderer.invoke('auth:lock'),
+  onAccessLocked: (callback: (pinLength: number) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, pinLength: number): void => callback(pinLength)
+    ipcRenderer.on('auth:locked', listener)
+    return () => ipcRenderer.removeListener('auth:locked', listener)
+  },
   setupAccessPin: (pin: string) => ipcRenderer.invoke('auth:setup', pin),
   changeAccessPin: (currentPin: string, newPin: string) =>
     ipcRenderer.invoke('auth:change', currentPin, newPin),
@@ -37,6 +43,12 @@ const api = {
     ipcRenderer.invoke('projects:updateQuotaDeduction', id, input),
   getProjectStatusStageHistory: (id: string) =>
     ipcRenderer.invoke('projects:statusStageHistory', id),
+  listProjectStageDurations: (id: string) =>
+    ipcRenderer.invoke('projects:stageDurations', id),
+  updateProjectStageDurations: (
+    id: string,
+    durations: Array<{ stageId: string; allowedWorkdays: number | null }>
+  ) => ipcRenderer.invoke('projects:updateStageDurations', id, durations),
   updateProjectStatusStageHistoryDate: (projectId: string, eventId: string, eventDate: string) =>
     ipcRenderer.invoke('projects:updateStatusStageHistoryDate', projectId, eventId, eventDate),
   updateLatestProjectStatusStageHistoryDate: (projectId: string, eventDate: string) =>
@@ -64,6 +76,15 @@ const api = {
   ) => ipcRenderer.invoke('professionalFees:update', id, projectId, personName, feeType, input),
   deleteProfessionalFee: (id: string) => ipcRenderer.invoke('professionalFees:delete', id),
   getDashboardData: () => ipcRenderer.invoke('dashboard:getData'),
+  getIranianHolidayCalendar: (years: number[]) =>
+    ipcRenderer.invoke('calendar:getIranianHolidays', years),
+  refreshIranianHolidayCalendar: (years: number[]) =>
+    ipcRenderer.invoke('calendar:refreshIranianHolidays', years),
+  onIranianHolidayCalendarUpdated: (callback: () => void) => {
+    const listener = (): void => callback()
+    ipcRenderer.on('calendar:holidaysUpdated', listener)
+    return () => ipcRenderer.removeListener('calendar:holidaysUpdated', listener)
+  },
   listOfficeExpenses: () => ipcRenderer.invoke('officeExpenses:list'),
   getOfficeExpensesSummary: () => ipcRenderer.invoke('officeExpenses:summary'),
   createOfficeExpense: (input: unknown) => ipcRenderer.invoke('officeExpenses:create', input),
@@ -93,6 +114,8 @@ const api = {
   setActiveTariffVersion: (id: string) => ipcRenderer.invoke('tariff:setActiveVersion', id),
   getAutoLaunch: () => ipcRenderer.invoke('system:getAutoLaunch'),
   setAutoLaunch: (enabled: boolean) => ipcRenderer.invoke('system:setAutoLaunch', enabled),
+  getCloseToTrayPreference: () => ipcRenderer.invoke('system:getCloseToTray'),
+  setCloseToTrayPreference: (enabled: boolean) => ipcRenderer.invoke('system:setCloseToTray', enabled),
   pickFolder: () => ipcRenderer.invoke('system:pickFolder'),
   pickFile: () => ipcRenderer.invoke('system:pickFile'),
   openFolderPath: (folderPath: string) => ipcRenderer.invoke('system:openFolderPath', folderPath),

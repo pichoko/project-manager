@@ -302,3 +302,27 @@ ALTER TABLE \`projects\`
 export const MIGRATION_13_ADD_REGISTRATION_PLATE = `
 ALTER TABLE \`projects\` ADD COLUMN \`registration_plate\` text;
 `
+
+// MIGRATION_14: مهلت هر مرحله‌ی پروژه و تقویم تعطیلات رسمیِ کش‌شده برای کار آفلاین
+export const MIGRATION_14_STAGE_DURATIONS_AND_HOLIDAY_CALENDAR = `
+CREATE TABLE IF NOT EXISTS \`project_stage_durations\` (
+  \`project_id\` text NOT NULL,
+  \`stage_id\` text NOT NULL,
+  \`allowed_workdays\` integer NOT NULL,
+  \`updated_at\` text DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+  PRIMARY KEY (\`project_id\`, \`stage_id\`),
+  FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE no action,
+  FOREIGN KEY (\`stage_id\`) REFERENCES \`settings\`(\`id\`) ON UPDATE no action ON DELETE no action
+);
+
+CREATE TABLE IF NOT EXISTS \`iranian_holiday_calendar\` (
+  \`date\` text PRIMARY KEY NOT NULL,
+  \`is_holiday\` integer NOT NULL,
+  \`fetched_at\` text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS \`iranian_holiday_calendar_years\` (
+  \`year\` integer PRIMARY KEY NOT NULL,
+  \`fetched_at\` text NOT NULL
+);
+`

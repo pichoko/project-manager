@@ -16,6 +16,7 @@ import { registerProjectTemplatesIpc } from './projectTemplates'
 import { registerAttachmentsIpc } from './attachments'
 import { registerLogsIpc } from './logs'
 import { registerAuthIpc } from './auth'
+import { registerCalendarIpc } from './calendar'
 
 export function registerAllIpcHandlers(): void {
   registerSystemIpc()
@@ -36,6 +37,7 @@ export function registerAllIpcHandlers(): void {
   registerAttachmentsIpc()
   registerLogsIpc()
   registerAuthIpc()
+  registerCalendarIpc()
 
   // فیچرهای بعدی فقط یک خط این‌جا اضافه می‌کنن بدون این‌که به بقیه‌ی فایل‌ها دست بزنن.
 }

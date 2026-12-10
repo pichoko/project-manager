@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { sqliteTable, text, integer, real, uniqueIndex, index } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, uniqueIndex, index, primaryKey } from 'drizzle-orm/sqlite-core'
 
 // ---------------------------------------------------------------------------
 // Settings — تمام لیست‌های مرجع (وضعیت، مرحله، مهندس، چکر، مهر، شهر، نوع سازه...)
@@ -192,6 +192,36 @@ export const projectEvents = sqliteTable(
     projectIdx: index('project_events_project_idx').on(table.projectId)
   })
 )
+
+export const projectStageDurations = sqliteTable(
+  'project_stage_durations',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    stageId: text('stage_id')
+      .notNull()
+      .references(() => settings.id),
+    allowedWorkdays: integer('allowed_workdays').notNull(),
+    updatedAt: text('updated_at')
+      .notNull()
+      .default(sql`(CURRENT_TIMESTAMP)`)
+  },
+  (table) => ({
+    projectStagePrimaryKey: primaryKey({ columns: [table.projectId, table.stageId] })
+  })
+)
+
+export const iranianHolidayCalendar = sqliteTable('iranian_holiday_calendar', {
+  date: text('date').primaryKey(),
+  isHoliday: integer('is_holiday', { mode: 'boolean' }).notNull(),
+  fetchedAt: text('fetched_at').notNull()
+})
+
+export const iranianHolidayCalendarYears = sqliteTable('iranian_holiday_calendar_years', {
+  year: integer('year').primaryKey(),
+  fetchedAt: text('fetched_at').notNull()
+})
 
 // ---------------------------------------------------------------------------
 // Notes

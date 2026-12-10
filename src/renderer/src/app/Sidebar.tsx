@@ -8,6 +8,7 @@ import {
   Receipt,
   Settings,
   Bell,
+  LockKeyhole,
   PanelRightClose,
   PanelRightOpen,
   type LucideIcon
@@ -30,15 +31,25 @@ const navItems: NavItem[] = [
   { to: '/settings', label: 'تنظیمات', icon: Settings }
 ]
 
-export function Sidebar(): JSX.Element {
+interface SidebarProps {
+  onLock: () => Promise<string | null>
+}
+
+export function Sidebar({ onLock }: SidebarProps): JSX.Element {
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem('manageOS.sidebar-collapsed') === 'true'
   )
+  const [lockError, setLockError] = useState<string | null>(null)
 
   const toggleCollapsed = (): void => {
     const nextCollapsed = !collapsed
     setCollapsed(nextCollapsed)
     localStorage.setItem('manageOS.sidebar-collapsed', String(nextCollapsed))
+  }
+
+  const handleLock = async (): Promise<void> => {
+    const error = await onLock()
+    setLockError(error)
   }
 
   return (
@@ -110,12 +121,31 @@ export function Sidebar(): JSX.Element {
         ))}
       </nav>
 
-      <div
-        title="اطلاعات پروژه‌ها به‌صورت محلی روی دستگاه شما نگهداری می‌شود."
-        className={`mt-auto flex items-center gap-2 pt-5 text-[10px] text-neutral-600 ${collapsed ? 'justify-center' : 'px-2'}`}
-      >
-        <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500/70" />
-        {!collapsed && 'ذخیره‌سازی محلی'}
+      <div className="mt-auto border-t border-white/[0.06] pt-3">
+        <button
+          type="button"
+          onClick={() => void handleLock()}
+          title={collapsed ? 'قفل برنامه' : undefined}
+          aria-label="قفل برنامه و خروج از نشست"
+          className={`flex w-full items-center rounded-xl py-2.5 text-[12px] font-medium text-neutral-400 transition-colors hover:bg-rose-400/[0.07] hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60 ${
+            collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+          }`}
+        >
+          <LockKeyhole size={17} className="shrink-0 text-neutral-500" />
+          {!collapsed && 'قفل برنامه'}
+        </button>
+        {lockError && (
+          <p role="alert" className={`mt-2 text-[10px] leading-5 text-rose-300 ${collapsed ? 'text-center' : 'px-2'}`}>
+            {lockError}
+          </p>
+        )}
+        <div
+          title="اطلاعات پروژه‌ها به‌صورت محلی روی دستگاه شما نگهداری می‌شود."
+          className={`flex items-center gap-2 pt-4 text-[10px] text-neutral-600 ${collapsed ? 'justify-center' : 'px-2'}`}
+        >
+          <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500/70" />
+          {!collapsed && 'ذخیره‌سازی محلی'}
+        </div>
       </div>
     </aside>
   )

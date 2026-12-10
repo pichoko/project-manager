@@ -4,7 +4,9 @@ import { Button } from '@renderer/shared/ui/Button'
 import { Card } from '@renderer/shared/ui/Card'
 import { formatToman } from '@renderer/shared/format'
 import { formatJalali, todayAsIso } from '@renderer/shared/jalali'
-import type { DashboardData, RecentProjectItem, ReminderRecord } from '@renderer/env'
+import type { DashboardData, ReminderRecord } from '@renderer/env'
+import { DashboardDetailsDialog, EmptyState, StatCard, WidgetHeader } from './DashboardComponents'
+import type { DashboardDialogState } from './DashboardComponents'
 import {
   ArrowLeft,
   BellRing,
@@ -12,20 +14,13 @@ import {
   CalendarClock,
   Check,
   CircleDollarSign,
-  Clock3,
   FolderKanban,
   HandCoins,
   Plus,
   Sparkles,
   WalletCards,
-  X
+  Workflow
 } from 'lucide-react'
-
-type DashboardDetailsType = 'active' | 'overdue' | 'today' | 'receivables'
-
-interface DashboardDialogState {
-  type: DashboardDetailsType
-}
 
 export function DashboardPage(): JSX.Element {
   const navigate = useNavigate()
@@ -37,6 +32,7 @@ export function DashboardPage(): JSX.Element {
   const [refreshKey, setRefreshKey] = useState(0)
   const [dialog, setDialog] = useState<DashboardDialogState | null>(null)
   const [expandedReferrer, setExpandedReferrer] = useState<string | null>(null)
+  const [selectedFlowStageId, setSelectedFlowStageId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -61,6 +57,10 @@ export function DashboardPage(): JSX.Element {
       active = false
     }
   }, [refreshKey])
+
+  useEffect(() => window.api.onIranianHolidayCalendarUpdated(() => {
+    setRefreshKey((key) => key + 1)
+  }), [])
 
   const todayIso = todayAsIso()
   const todayJalali = formatJalali(todayIso)
@@ -100,8 +100,15 @@ export function DashboardPage(): JSX.Element {
     (largest, project) => !largest || project.balance > largest.balance ? project : largest,
     undefined as DashboardData['projectsNeedingAttention'][number] | undefined
   )
-  const latestProject = data?.recentProjects[0]
+  const drawingStage = data?.stageFlow.find((stage) =>
+    stage.stageName.includes('نقشه‌کشی') || stage.stageName.includes('نقشه کشی')
+  )
+  const drawingStageProjects = [...(drawingStage?.projects ?? [])].sort((left, right) =>
+    right.stageEnteredAt.localeCompare(left.stageEnteredAt)
+  )
+  const latestProject = drawingStageProjects[0] ?? data?.recentProjects[0]
   const dashboardReferrers = data?.outstandingByReferrer ?? []
+  const selectedFlowStage = data?.stageFlow.find((stage) => stage.stageId === selectedFlowStageId)
 
   const reminderDestination = (reminder: ReminderRecord): string =>
     reminder.projectId ? `/projects/${reminder.projectId}` : '/reminders'
@@ -230,23 +237,36 @@ export function DashboardPage(): JSX.Element {
                 interactive
               />
             </button>
-            {latestProject && (
-              <Link
-                to={`/projects/${latestProject.id}`}
-                aria-label={`باز کردن آخرین پروژه، ${latestProject.projectNumber}`}
-                className="rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60 lg:col-span-2 xl:col-span-1"
-              >
-                <StatCard
-                  label="آخرین پروژه"
-                  value={latestProject.projectNumber}
-                  detail={latestProject.projectName || latestProject.ownerName}
-                  icon={Clock3}
-                  accent="text-brand-200"
-                  iconTone="bg-brand-400/10"
-                  interactive
-                />
-              </Link>
-            )}
+            <Card className="h-full min-h-[94px] overflow-hidden border-brand-300/10 bg-[linear-gradient(145deg,rgba(52,211,153,0.07),rgba(10,13,20,0.8)_65%)] p-3 transition-colors hover:border-brand-300/20 animate-rise-in lg:col-span-2 xl:col-span-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-300/10 text-brand-200">
+                    <Workflow size={14} />
+                  </span>
+                  <span className="truncate text-[10px] font-medium text-neutral-400">پروژه‌های نقشه‌کشی</span>
+                </span>
+                <span className="shrink-0 rounded-md bg-brand-300/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-200">
+                  {drawingStageProjects.length.toLocaleString('fa-IR')}
+                </span>
+              </div>
+              {drawingStageProjects.length > 0 ? (
+                <div className="mt-1.5 max-h-[58px] space-y-0.5 overflow-y-auto">
+                  {drawingStageProjects.map((project) => (
+                    <Link
+                      key={project.id}
+                      to={`/projects/${project.id}`}
+                      aria-label={`باز کردن پروژه‌ی ${project.projectNumber} در مرحله‌ی نقشه‌کشی`}
+                      className="flex min-w-0 items-center justify-between gap-2 rounded-md px-1.5 py-1 text-[10px] transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/60"
+                    >
+                      <span className="truncate font-semibold text-brand-100">{project.projectNumber}</span>
+                      <span className="truncate text-neutral-500">{project.projectName || project.ownerName}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 truncate text-[10px] text-neutral-600">پروژه‌ای در این مرحله نیست</p>
+              )}
+            </Card>
             <div className="lg:col-span-3 xl:col-span-1">
               <StatCard
                 label="خالص دریافتی"
@@ -269,7 +289,7 @@ export function DashboardPage(): JSX.Element {
             </div>
           </section>
 
-          <section className="grid grid-cols-1 gap-4 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(180px,auto)_minmax(240px,1fr)]" aria-label="برنامه‌ی امروز">
+          <section className="grid grid-cols-1 gap-4 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(180px,auto)_300px]" aria-label="برنامه‌ی امروز">
           <Card className="border-brand-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(52,211,153,0.07),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.82),rgba(10,13,20,0.88))] p-4 transition duration-200 hover:border-brand-300/20 animate-rise-in lg:col-start-1 lg:col-span-7 lg:row-start-1 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -306,6 +326,124 @@ export function DashboardPage(): JSX.Element {
                 مطالبات باز: {data.projectsWithBalanceCount.toLocaleString('fa-IR')} پروژه
                 <span className="mr-1 text-[9px] opacity-70">· نمایش پروژه‌ها</span>
               </button>
+            </div>
+            <div className="mt-3 border-t border-neutral-800/80 pt-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold text-neutral-200">نقشه‌ی جریان پروژه‌ها</p>
+                  <p className="mt-0.5 text-[9px] text-neutral-600">برای دیدن پرونده‌های هر مرحله، آن را انتخاب کن</p>
+                </div>
+                <span className={`rounded-full px-2 py-1 text-[9px] ${
+                  data.holidayCalendarStatus === 'error'
+                    ? 'bg-amber-300/10 text-amber-200'
+                    : data.holidayCalendarStatus === 'loading'
+                      ? 'bg-sky-300/10 text-sky-200'
+                      : 'bg-emerald-300/10 text-emerald-200'
+                }`}>
+                  {data.holidayCalendarStatus === 'loading'
+                    ? 'همگام‌سازی تقویم'
+                    : data.holidayCalendarStatus === 'error'
+                      ? 'تقویم ذخیره‌شده'
+                      : 'زمان‌بندی روز کاری'}
+                </span>
+              </div>
+              <div className="overflow-x-auto pb-2">
+                <div className="relative flex min-w-[600px] items-start gap-2" dir="rtl">
+                  <div className="absolute right-5 left-5 top-[13px] h-px bg-gradient-to-l from-brand-300/50 via-sky-300/30 to-neutral-700/60" />
+                  {data.stageFlow.map((stage, index) => {
+                    const selected = stage.stageId === selectedFlowStageId
+                    const urgent = stage.overdueCount > 0 || stage.dueTodayCount > 0
+                    return (
+                      <button
+                        key={stage.stageId}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setSelectedFlowStageId(selected ? null : stage.stageId)}
+                        className={`group relative min-w-0 flex-1 rounded-xl border px-2.5 pb-2.5 pt-2 text-right transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300/70 ${
+                          selected
+                            ? 'translate-y-[-2px] border-brand-300/40 bg-[linear-gradient(160deg,rgba(52,211,153,0.15),rgba(15,23,42,0.72))] shadow-lg shadow-brand-950/30'
+                            : stage.overdueCount > 0
+                              ? 'border-rose-300/20 bg-[linear-gradient(160deg,rgba(251,113,133,0.08),rgba(15,23,42,0.55))] hover:border-rose-300/35'
+                              : stage.dueTodayCount > 0
+                                ? 'border-amber-300/20 bg-[linear-gradient(160deg,rgba(251,191,36,0.08),rgba(15,23,42,0.55))] hover:border-amber-300/35'
+                                : 'border-white/[0.07] bg-[linear-gradient(160deg,rgba(255,255,255,0.045),rgba(15,23,42,0.5))] hover:border-brand-300/25'
+                        }`}
+                      >
+                        <span className={`relative z-10 mb-2 flex h-7 w-7 items-center justify-center rounded-full border text-[10px] font-bold shadow-lg transition-colors ${
+                          stage.overdueCount > 0
+                            ? 'border-rose-300/40 bg-rose-300/15 text-rose-200 shadow-rose-950/30'
+                            : stage.dueTodayCount > 0
+                              ? 'border-amber-300/40 bg-amber-300/15 text-amber-100 shadow-amber-950/30'
+                              : selected
+                                ? 'border-brand-200/50 bg-brand-300/20 text-brand-100 shadow-brand-950/30'
+                                : 'border-neutral-600 bg-neutral-900 text-neutral-400 group-hover:border-brand-300/40 group-hover:text-brand-200'
+                        }`}>
+                          {urgent ? <span className="h-2 w-2 animate-pulse rounded-full bg-current" /> : (index + 1).toLocaleString('fa-IR')}
+                        </span>
+                        <span className="block min-h-8 text-[9px] font-semibold leading-4 text-neutral-200">{stage.stageName}</span>
+                        <span className="mt-1 flex items-end justify-between gap-1">
+                          <span className="text-xl font-bold tracking-tight text-white">{stage.projectCount.toLocaleString('fa-IR')}</span>
+                          <span className="pb-1 text-[8px] text-neutral-500">پروژه</span>
+                        </span>
+                        <span className="mt-2 block h-1 overflow-hidden rounded-full bg-neutral-800">
+                          <span
+                            className={`block h-full rounded-full transition-all ${
+                              stage.overdueCount > 0 ? 'bg-rose-300' : stage.dueTodayCount > 0 ? 'bg-amber-300' : 'bg-gradient-to-l from-emerald-300 to-sky-300'
+                            }`}
+                            style={{ width: `${data.activeProjects ? Math.max(4, (stage.projectCount / data.activeProjects) * 100) : 0}%` }}
+                          />
+                        </span>
+                        <span className="mt-2 flex min-h-4 items-center justify-between gap-1 text-[8px]">
+                          {stage.overdueCount > 0 ? (
+                            <span className="rounded bg-rose-300/10 px-1.5 py-0.5 text-rose-200">{stage.overdueCount.toLocaleString('fa-IR')} عقب‌افتاده</span>
+                          ) : stage.dueTodayCount > 0 ? (
+                            <span className="rounded bg-amber-300/10 px-1.5 py-0.5 text-amber-100">{stage.dueTodayCount.toLocaleString('fa-IR')} موعد امروز</span>
+                          ) : (
+                            <span className="text-neutral-600">در جریان</span>
+                          )}
+                          <ArrowLeft size={10} className={`text-neutral-600 transition-colors ${selected ? 'text-brand-200' : 'group-hover:text-neutral-300'}`} />
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              {selectedFlowStage && (
+                <div className="mt-2 flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-2" aria-live="polite">
+                  {selectedFlowStage.projects.length === 0 ? (
+                    <span className="text-[9px] text-neutral-500">پروژه‌ای در این مرحله نیست.</span>
+                  ) : selectedFlowStage.projects.map((project) => (
+                    <button
+                      key={project.id}
+                      type="button"
+                      onClick={() => navigate(`/projects/${project.id}`)}
+                      className={`rounded-md px-2 py-1 text-[9px] transition-colors ${
+                        project.timingStatus === 'overdue'
+                          ? 'bg-rose-300/10 text-rose-200 hover:bg-rose-300/20'
+                          : project.timingStatus === 'due_today'
+                            ? 'bg-amber-300/10 text-amber-200 hover:bg-amber-300/20'
+                            : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
+                      }`}
+                    >
+                      {project.projectNumber}
+                      {project.timingStatus === 'overdue'
+                        ? ' · عقب‌افتاده'
+                        : project.timingStatus === 'due_today'
+                          ? ' · موعد امروز'
+                          : project.timingStatus === 'calendar_pending'
+                            ? ' · در انتظار تقویم'
+                            : project.deadlineDate
+                                ? ` · ${formatJalali(project.deadlineDate)}`
+                                : ''}
+                    </button>
+                  ))}
+                  {selectedFlowStage.projects.length > 4 && (
+                    <span className="self-center text-[9px] text-neutral-500">
+                      و {(selectedFlowStage.projects.length - 4).toLocaleString('fa-IR')} پروژه‌ی دیگر
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </Card>
 
@@ -377,7 +515,7 @@ export function DashboardPage(): JSX.Element {
               )}
             </Card>
 
-            <Card className="flex min-h-[220px] flex-col overflow-hidden border-amber-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.06),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.78),rgba(10,13,20,0.86))] p-0 transition duration-200 hover:border-amber-300/20 animate-rise-in lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-2 lg:h-[520px] lg:min-h-0 lg:self-start">
+            <Card className="flex min-h-[220px] flex-col overflow-hidden border-amber-300/10 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.06),transparent_58%),linear-gradient(180deg,rgba(20,27,40,0.78),rgba(10,13,20,0.86))] p-0 transition duration-200 hover:border-amber-300/20 animate-rise-in lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-2 lg:h-full lg:min-h-0">
               <WidgetHeader
                 icon={HandCoins}
                 title="مطالبات به تفکیک ارجاع‌دهنده"
@@ -455,243 +593,6 @@ export function DashboardPage(): JSX.Element {
             />
           )}
         </>
-      )}
-    </div>
-  )
-}
-
-function StatCard({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  accent,
-  iconTone,
-  interactive = false
-}: {
-  label: string
-  value: string
-  detail: string
-  icon: typeof FolderKanban
-  accent: string
-  iconTone: string
-  interactive?: boolean
-}): JSX.Element {
-  return (
-    <Card className={`relative h-full overflow-hidden p-3 transition duration-200 animate-rise-in sm:p-3.5 ${
-      interactive ? 'hover:-translate-y-0.5 hover:border-neutral-700 hover:bg-neutral-900/80' : ''
-    }`}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-[10px] font-medium text-neutral-500 sm:text-[11px]">{label}</p>
-          <p className={`mt-1 truncate text-sm font-bold tracking-tight sm:text-base ${accent}`}>{value}</p>
-          <p className="mt-0.5 truncate text-[9px] text-neutral-600 sm:text-[10px]">{detail}</p>
-        </div>
-        <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${iconTone} ${accent}`}>
-          <Icon size={16} />
-        </span>
-      </div>
-    </Card>
-  )
-}
-
-function DashboardDetailsDialog({
-  dialog,
-  data,
-  todayIso,
-  onClose,
-  onOpenProject
-}: {
-  dialog: DashboardDialogState
-  data: DashboardData
-  todayIso: string
-  onClose: () => void
-  onOpenProject: (id: string) => void
-}): JSX.Element {
-  const title = dialog.type === 'active'
-    ? 'پروژه‌های فعال'
-    : dialog.type === 'overdue'
-      ? 'پروژه‌های دارای یادآور عقب‌افتاده'
-      : dialog.type === 'today'
-        ? 'پروژه‌های دارای موعد امروز'
-        : 'پروژه‌های دارای مطالبات باز'
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
-  const reminderProjects = (() => {
-    const selected = data.upcomingReminders.filter((reminder) =>
-      dialog.type === 'overdue'
-        ? reminder.dueDate < todayIso
-        : dialog.type === 'today' && reminder.dueDate === todayIso
-    )
-    const groups = new Map<string, {
-      id: string
-      projectId: string | null
-      projectNumber: string | null
-      projectName: string
-      createdAt: string
-      reminders: ReminderRecord[]
-    }>()
-    for (const reminder of selected) {
-      const id = reminder.projectId ?? `unassigned-${reminder.id}`
-      const group = groups.get(id) ?? {
-        id,
-        projectId: reminder.projectId,
-        projectNumber: reminder.projectNumber,
-        projectName: reminder.projectName || reminder.ownerName || 'یادآور بدون پروژه',
-        createdAt: reminder.projectCreatedAt || reminder.createdAt,
-        reminders: []
-      }
-      group.reminders.push(reminder)
-      groups.set(id, group)
-    }
-    return [...groups.values()].sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-  })()
-
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-3 py-[6vh] backdrop-blur-md sm:px-6"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dashboard-details-title"
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 shadow-2xl shadow-black/50 backdrop-blur-2xl"
-      >
-        <header className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-4 py-4 sm:px-5">
-          <div className="min-w-0">
-            <h2 id="dashboard-details-title" className="text-sm font-bold text-neutral-100">{title}</h2>
-            <p className="mt-1 text-[11px] text-neutral-500">
-              {dialog.type === 'active'
-                ? 'پروژه‌ها از جدیدترین به قدیمی‌ترین مرتب شده‌اند؛ وضعیت فعلی هر پروژه کنار آن آمده است.'
-                : dialog.type === 'overdue' || dialog.type === 'today'
-                  ? 'یادآورها بر اساس پروژه گروه‌بندی و از جدیدترین پروژه به قدیمی‌ترین مرتب شده‌اند.'
-                  : 'پروژه‌ها بر اساس تاریخ ثبت، از جدید به قدیم مرتب شده‌اند.'}
-            </p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="بستن پنجره" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-neutral-400 transition hover:bg-white/[0.08] hover:text-white">
-            <X size={16} />
-          </button>
-        </header>
-        <div className="max-h-[72vh] space-y-2 overflow-y-auto p-3 sm:p-4">
-          {dialog.type === 'active' && (
-            data.activeProjectItems.length ? data.activeProjectItems.map((project) => (
-              <button key={project.id} type="button" onClick={() => onOpenProject(project.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-3 text-right transition hover:border-emerald-300/20 hover:bg-emerald-300/[0.04]">
-                <ProjectDialogName project={project} />
-                <span className="shrink-0 rounded-lg bg-emerald-300/10 px-2 py-1 text-[10px] text-emerald-200">{project.statusName ?? 'بدون وضعیت'}</span>
-              </button>
-            )) : <EmptyState text="پروژه‌ی فعالی ثبت نشده است." />
-          )}
-
-          {(dialog.type === 'overdue' || dialog.type === 'today') && (
-            reminderProjects.length ? reminderProjects.map((group) => (
-              <article key={group.id} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-neutral-100">{group.projectName}</p>
-                    <p className="mt-1 text-[10px] text-neutral-500">
-                      {group.projectNumber ? `پرونده‌ی ${group.projectNumber} · ` : ''}
-                      {group.projectId ? `ثبت پروژه: ${formatJalali(group.createdAt.slice(0, 10))}` : 'بدون پرونده'}
-                    </p>
-                  </div>
-                  {group.projectId && <button type="button" onClick={() => onOpenProject(group.projectId!)} className="shrink-0 text-[10px] text-brand-200 hover:text-brand-100">باز کردن پرونده</button>}
-                </div>
-                <ul className="mt-2 space-y-1.5 border-t border-white/[0.06] pt-2">
-                  {group.reminders.map((reminder) => (
-                    <li key={reminder.id} className="flex items-center justify-between gap-3 text-[10px]">
-                      <span className="truncate text-neutral-300">{reminder.title}</span>
-                      <span className="shrink-0 text-neutral-500">{formatJalali(reminder.dueDate)}{reminder.dueTime ? ` · ${reminder.dueTime}` : ''}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            )) : <EmptyState text={dialog.type === 'overdue' ? 'یادآور عقب‌افتاده‌ای وجود ندارد.' : 'برای امروز یادآوری ثبت نشده است.'} />
-          )}
-
-          {dialog.type === 'receivables' && (
-            data.projectsNeedingAttention.length ? [...data.projectsNeedingAttention]
-              .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-              .map((project) => (
-                <button key={project.id} type="button" onClick={() => onOpenProject(project.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-3 text-right transition hover:border-amber-300/20 hover:bg-amber-300/[0.04]">
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-neutral-100">{project.projectName || project.ownerName}</span>
-                    <span className="mt-1 block text-[10px] text-neutral-500">پرونده‌ی {project.projectNumber} · ثبت {formatJalali(project.createdAt.slice(0, 10))}</span>
-                  </span>
-                  <span className="shrink-0 text-xs font-semibold text-amber-200">{formatToman(project.balance)}</span>
-                </button>
-              )) : <EmptyState text="پروژه‌ی دارای مانده‌ای وجود ندارد." />
-          )}
-
-        </div>
-      </section>
-    </div>
-  )
-}
-
-function ProjectDialogName({ project }: { project: RecentProjectItem }): JSX.Element {
-  return (
-    <span className="min-w-0">
-      <span className="block truncate text-xs font-semibold text-neutral-100">{project.projectName || project.ownerName}</span>
-      <span className="mt-1 block text-[10px] text-neutral-500">پرونده‌ی {project.projectNumber} · ثبت {formatJalali(project.createdAt.slice(0, 10))}</span>
-    </span>
-  )
-}
-
-function WidgetHeader({
-  icon: Icon,
-  title,
-  description,
-  tone,
-  action,
-  onAction,
-  badge
-}: {
-  icon: typeof BellRing
-  title: string
-  description: string
-  tone: string
-  action?: string
-  onAction?: () => void
-  badge: number
-}): JSX.Element {
-  return (
-    <header className="flex items-center justify-between gap-3 border-b border-neutral-800/80 px-4 py-2.5">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-neutral-800/80 ${tone}`}>
-          <Icon size={15} />
-        </span>
-        <div className="min-w-0">
-          <h2 className="truncate text-xs font-bold text-neutral-100">{title}</h2>
-          <p className="mt-0.5 truncate text-[9px] text-neutral-600">{description}</p>
-        </div>
-        <span className="rounded-md bg-neutral-800 px-1.5 py-0.5 text-[9px] text-neutral-400">{badge.toLocaleString('fa-IR')}</span>
-      </div>
-      {action && onAction && (
-        <button type="button" onClick={onAction} className="flex-shrink-0 text-[10px] font-medium text-neutral-500 transition-colors hover:text-emerald-300">
-          {action}
-        </button>
-      )}
-    </header>
-  )
-}
-
-function EmptyState({ text, action, onClick }: { text: string; action?: string; onClick?: () => void }): JSX.Element {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
-      <p className="text-xs text-neutral-500">{text}</p>
-      {action && onClick && (
-        <button type="button" onClick={onClick} className="text-[10px] font-medium text-emerald-300 hover:text-emerald-200">
-          {action}
-        </button>
       )}
     </div>
   )

@@ -311,12 +311,14 @@ export function PaymentsPage(): JSX.Element {
                       </span>
                     </div>
                   </div>
-                  <ul className="max-h-60 min-w-0 flex-1 space-y-3 overflow-y-auto">
+                  <ul className="max-h-60 min-w-0 flex-1 space-y-2 overflow-y-auto">
                     {paymentMethodSegments.map((method) => (
-                      <li key={method.name} className="flex min-w-0 items-center gap-2 text-[10px]">
+                      <li key={method.name} className="flex min-w-0 items-start gap-2 text-[10px]">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: method.color }} />
-                        <span className="min-w-0 flex-1 truncate text-neutral-300">{method.name}</span>
-                        <span className="shrink-0 text-left font-medium text-neutral-100">{formatToman(method.total)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block whitespace-normal break-words leading-4 text-neutral-300">{method.name}</span>
+                          <span className="mt-0.5 block text-left font-medium leading-4 text-neutral-100">{formatToman(method.total)}</span>
+                        </span>
                       </li>
                     ))}
                   </ul>

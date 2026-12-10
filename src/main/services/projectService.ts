@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { and, eq } from 'drizzle-orm'
 import { getDatabase, getFirstActiveSetting } from '../database/client'
-import { projectEvents, timeline } from '../database/schema'
+import { projectEvents, projectStageDurations, settings, timeline } from '../database/schema'
 import { removeProjectAttachmentFiles } from './attachmentService'
 import {
   createProject as createProjectRecord,
@@ -227,6 +227,81 @@ export function updateQuotaDeduction(projectId: string, input: UpdateQuotaDeduct
 export function getProjectStatusStageHistory(projectId: string) {
   const db = getDatabase()
   return db.select().from(projectEvents).where(eq(projectEvents.projectId, projectId)).all()
+}
+
+export interface ProjectStageDurationInput {
+  stageId: string
+  allowedWorkdays: number | null
+}
+
+export function getProjectStageDurations(projectId: string) {
+  if (!getProjectById(projectId)) throw new Error('پروژه یافت نشد')
+  return getDatabase()
+    .select({
+      stageId: projectStageDurations.stageId,
+      allowedWorkdays: projectStageDurations.allowedWorkdays
+    })
+    .from(projectStageDurations)
+    .where(eq(projectStageDurations.projectId, projectId))
+    .all()
+}
+
+export function updateProjectStageDurations(
+  projectId: string,
+  durations: ProjectStageDurationInput[]
+): void {
+  if (!getProjectById(projectId)) throw new Error('پروژه یافت نشد')
+  const seenStages = new Set<string>()
+  const db = getDatabase()
+  const availableStageIds = new Set(
+    db.select({ id: settings.id }).from(settings).where(eq(settings.category, 'stage')).all()
+      .map((stage) => stage.id)
+  )
+
+  for (const duration of durations) {
+    if (!availableStageIds.has(duration.stageId) || seenStages.has(duration.stageId)) {
+      throw new Error('مرحله‌ی انتخاب‌شده معتبر نیست.')
+    }
+    if (
+      duration.allowedWorkdays !== null &&
+      (!Number.isSafeInteger(duration.allowedWorkdays) ||
+        duration.allowedWorkdays < 1 ||
+        duration.allowedWorkdays > 3650)
+    ) {
+      throw new Error('مدت مجاز هر مرحله باید بین ۱ تا ۳۶۵۰ روز کاری باشد.')
+    }
+    seenStages.add(duration.stageId)
+  }
+
+  db.transaction((tx) => {
+    for (const duration of durations) {
+      if (duration.allowedWorkdays === null) {
+        tx.delete(projectStageDurations)
+          .where(and(
+            eq(projectStageDurations.projectId, projectId),
+            eq(projectStageDurations.stageId, duration.stageId)
+          ))
+          .run()
+        continue
+      }
+
+      tx.insert(projectStageDurations)
+        .values({
+          projectId,
+          stageId: duration.stageId,
+          allowedWorkdays: duration.allowedWorkdays,
+          updatedAt: new Date().toISOString()
+        })
+        .onConflictDoUpdate({
+          target: [projectStageDurations.projectId, projectStageDurations.stageId],
+          set: {
+            allowedWorkdays: duration.allowedWorkdays,
+            updatedAt: new Date().toISOString()
+          }
+        })
+        .run()
+    }
+  })
 }
 
 export function updateProjectStatusStageHistoryDate(

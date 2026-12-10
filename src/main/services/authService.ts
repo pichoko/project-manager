@@ -38,6 +38,18 @@ export function hasAccessPin(): boolean {
   return readPin() !== null
 }
 
+export function getAccessPinStatus(): { pinConfigured: boolean; pinLength: number | null } {
+  const pin = readPin()
+  return { pinConfigured: pin !== null, pinLength: pin?.length ?? null }
+}
+
+export function lockAccess(): number {
+  const pin = readPin()
+  if (!pin) throw new Error('برای قفل‌کردن برنامه، ابتدا رمز ورود را در تنظیمات فعال کنید.')
+  accessGranted = false
+  return pin.length
+}
+
 export function isAccessAuthenticated(): boolean {
   return !hasAccessPin() || accessGranted
 }

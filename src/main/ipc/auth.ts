@@ -1,7 +1,8 @@
 import { ipcMain } from 'electron'
 import {
   changeAccessPin,
-  hasAccessPin,
+  getAccessPinStatus,
+  lockAccess,
   removeAccessPin,
   setAccessPin,
   verifyAccessPin
@@ -15,10 +16,24 @@ function validPinInput(pin: unknown): pin is string {
 export function registerAuthIpc(): void {
   ipcMain.handle('auth:status', () => {
     try {
-      return { ok: true, data: { pinConfigured: hasAccessPin() } }
+      return { ok: true, data: getAccessPinStatus() }
     } catch (error) {
       console.error('Unable to read access PIN status:', error)
       return { ok: false, error: { code: 'AUTH_STORAGE_ERROR', message: error instanceof Error ? error.message : 'بررسی وضعیت رمز ناموفق بود.' } }
+    }
+  })
+
+  ipcMain.handle('auth:lock', () => {
+    try {
+      return { ok: true, data: { pinLength: lockAccess() } }
+    } catch (error) {
+      return {
+        ok: false,
+        error: {
+          code: 'AUTH_LOCK_ERROR',
+          message: error instanceof Error ? error.message : 'قفل‌کردن برنامه ناموفق بود.'
+        }
+      }
     }
   })
 

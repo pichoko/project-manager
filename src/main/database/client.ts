@@ -18,7 +18,8 @@ import {
   MIGRATION_10_ADD_PROJECT_TEMPLATES,
   MIGRATION_11_PROJECT_NUMBER_UNIQUE_ACTIVE,
   MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS,
-  MIGRATION_13_ADD_REGISTRATION_PLATE
+  MIGRATION_13_ADD_REGISTRATION_PLATE,
+  MIGRATION_14_STAGE_DURATIONS_AND_HOLIDAY_CALENDAR
 } from './migrations'
 
 let sqlite: Database.Database | null = null
@@ -145,6 +146,11 @@ export function getDatabase(): ReturnType<typeof drizzle<typeof schema>> {
     }
     sqlite.pragma('user_version = 13')
     seedWaitingForStamperStage(sqlite)
+  }
+
+  if (currentVersion < 14) {
+    sqlite.exec(MIGRATION_14_STAGE_DURATIONS_AND_HOLIDAY_CALENDAR)
+    sqlite.pragma('user_version = 14')
   }
 
   dbInstance = drizzle(sqlite, { schema })
