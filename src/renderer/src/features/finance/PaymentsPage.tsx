@@ -509,12 +509,19 @@ export function PaymentsPage(): JSX.Element {
                     {data.outstandingProjects.map((project) => (
                       <tr
                         key={project.projectId}
-                        className="group border-b border-neutral-800/50 last:border-0 hover:bg-neutral-800/40"
+                        role="link"
+                        tabIndex={0}
+                        aria-label={`باز کردن پرونده ${project.projectNumber}`}
+                        onClick={() => navigate(`/projects/${project.projectId}`)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') navigate(`/projects/${project.projectId}`)
+                        }}
+                        className="group cursor-pointer border-b border-neutral-800/50 last:border-0 hover:bg-neutral-800/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400/70"
                       >
                         <td className="px-2 py-3.5 font-medium">
-                          <button type="button" onClick={() => navigate(`/projects/${project.projectId}`)} className="whitespace-nowrap text-emerald-300 hover:text-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70">
+                          <span className="whitespace-nowrap text-emerald-300 group-hover:text-emerald-200">
                             {project.projectNumber}
-                          </button>
+                          </span>
                         </td>
                         <td className="px-2 py-3.5 text-neutral-200">
                           <span className="block truncate">{project.projectName || project.ownerName}</span>
