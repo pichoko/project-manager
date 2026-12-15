@@ -417,4 +417,5 @@ export type UpdaterStatus =
   | { status: 'not-available' }
   | { status: 'downloading'; percent: number }
   | { status: 'downloaded'; version: string }
+  | { status: 'cancelled' }
   | { status: 'error'; message: string }

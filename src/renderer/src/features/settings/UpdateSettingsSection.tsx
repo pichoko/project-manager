@@ -20,7 +20,26 @@ export function UpdateSettingsSection(): JSX.Element {
   const handleCheck = async (): Promise<void> => {
     setChecking(true)
     setStatus({ status: 'checking' })
-    await window.api.checkForUpdate()
+    const result = await window.api.checkForUpdate()
+    if (!result.ok) {
+      setChecking(false)
+      setStatus({ status: 'error', message: result.error?.message ?? 'بررسی به‌روزرسانی ناموفق بود.' })
+    }
+  }
+
+  const handleDownload = async (): Promise<void> => {
+    setStatus({ status: 'downloading', percent: 0 })
+    const result = await window.api.downloadUpdate()
+    if (!result.ok) {
+      setStatus({ status: 'error', message: result.error?.message ?? 'دانلود به‌روزرسانی ناموفق بود.' })
+    }
+  }
+
+  const handleCancelDownload = async (): Promise<void> => {
+    const result = await window.api.cancelUpdateDownload()
+    if (!result.ok) {
+      setStatus({ status: 'error', message: result.error?.message ?? 'لغو دانلود ناموفق بود.' })
+    }
   }
 
   return (
@@ -35,12 +54,16 @@ export function UpdateSettingsSection(): JSX.Element {
         <p className="text-xs text-emerald-400">شما آخرین نسخه رو دارید.</p>
       )}
       {status?.status === 'available' && (
-        <p className="text-xs text-amber-400">
-          نسخه‌ی جدید ({status.version}) پیدا شد، در حال دانلود...
-        </p>
+        <div className="space-y-2">
+          <p className="text-xs text-amber-400">نسخه‌ی جدید ({status.version}) آماده‌ی دریافت است.</p>
+          <Button onClick={() => void handleDownload()}>دریافت به‌روزرسانی</Button>
+        </div>
       )}
       {status?.status === 'downloading' && (
-        <p className="text-xs text-amber-400">در حال دانلود آپدیت... {status.percent}٪</p>
+        <div className="space-y-2">
+          <p className="text-xs text-amber-400">در حال دانلود به‌روزرسانی... {status.percent}٪</p>
+          <Button variant="secondary" onClick={() => void handleCancelDownload()}>لغو دانلود</Button>
+        </div>
       )}
       {status?.status === 'downloaded' && (
         <div className="space-y-2">
@@ -50,9 +73,16 @@ export function UpdateSettingsSection(): JSX.Element {
           <Button onClick={() => window.api.installUpdateNow()}>نصب و ری‌استارت</Button>
         </div>
       )}
+      {status?.status === 'cancelled' && (
+        <p className="text-xs text-neutral-400">دانلود به‌روزرسانی لغو شد.</p>
+      )}
       {status?.status === 'error' && <p className="text-xs text-red-400">{status.message}</p>}
 
-      <Button variant="secondary" onClick={handleCheck} disabled={checking}>
+      <Button
+        variant="secondary"
+        onClick={() => void handleCheck()}
+        disabled={checking || status?.status === 'downloading'}
+      >
         {checking ? 'در حال بررسی...' : 'بررسی آپدیت جدید'}
       </Button>
     </Card>

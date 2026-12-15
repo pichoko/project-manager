@@ -1,5 +1,5 @@
 import { app, ipcMain, BrowserWindow } from 'electron'
-import { autoUpdater } from 'electron-updater'
+import { autoUpdater, CancellationToken } from 'electron-updater'
 
 export type UpdaterStatus =
   | { status: 'checking' }
@@ -7,9 +7,11 @@ export type UpdaterStatus =
   | { status: 'not-available' }
   | { status: 'downloading'; percent: number }
   | { status: 'downloaded'; version: string }
+  | { status: 'cancelled' }
   | { status: 'error'; message: string }
 
 let mainWindowRef: BrowserWindow | null = null
+let downloadCancellationToken: CancellationToken | null = null
 
 function sendStatus(data: UpdaterStatus): void {
   mainWindowRef?.webContents.send('updater:status', data)
@@ -22,14 +24,15 @@ function sendStatus(data: UpdaterStatus): void {
  */
 export function registerUpdaterIpc(mainWindow: BrowserWindow): void {
   mainWindowRef = mainWindow
-  autoUpdater.autoDownload = true
-  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.autoDownload = false
+  autoUpdater.autoInstallOnAppQuit = false
 
   autoUpdater.on('checking-for-update', () => sendStatus({ status: 'checking' }))
   autoUpdater.on('update-available', (info) =>
     sendStatus({ status: 'available', version: info.version })
   )
   autoUpdater.on('update-not-available', () => sendStatus({ status: 'not-available' }))
+  autoUpdater.on('update-cancelled', () => sendStatus({ status: 'cancelled' }))
   autoUpdater.on('download-progress', (progress) =>
     sendStatus({ status: 'downloading', percent: Math.round(progress.percent) })
   )
@@ -48,6 +51,45 @@ export function registerUpdaterIpc(mainWindow: BrowserWindow): void {
       console.error(error)
       return { ok: false, error: { code: 'UPDATE_ERROR', message: 'خطا در بررسی آپدیت جدید' } }
     }
+  })
+
+  ipcMain.handle('updater:download', async () => {
+    if (downloadCancellationToken) {
+      return {
+        ok: false,
+        error: { code: 'UPDATE_DOWNLOAD_IN_PROGRESS', message: 'دانلود به‌روزرسانی در حال انجام است.' }
+      }
+    }
+
+    const cancellationToken = new CancellationToken()
+    downloadCancellationToken = cancellationToken
+    sendStatus({ status: 'downloading', percent: 0 })
+
+    try {
+      await autoUpdater.downloadUpdate(cancellationToken)
+      return { ok: true }
+    } catch (error) {
+      if (cancellationToken.cancelled) return { ok: true }
+      console.error(error)
+      const message = error instanceof Error ? error.message : 'دانلود به‌روزرسانی ناموفق بود.'
+      sendStatus({ status: 'error', message })
+      return { ok: false, error: { code: 'UPDATE_DOWNLOAD_FAILED', message } }
+    } finally {
+      if (downloadCancellationToken === cancellationToken) downloadCancellationToken = null
+      cancellationToken.dispose()
+    }
+  })
+
+  ipcMain.handle('updater:cancelDownload', () => {
+    if (!downloadCancellationToken) {
+      return {
+        ok: false,
+        error: { code: 'NO_UPDATE_DOWNLOAD', message: 'دانلود فعالی برای لغو وجود ندارد.' }
+      }
+    }
+
+    downloadCancellationToken.cancel()
+    return { ok: true }
   })
 
   ipcMain.handle('updater:installNow', () => {

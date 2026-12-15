@@ -99,6 +99,8 @@ const api = {
   relaunchApp: () => ipcRenderer.invoke('backup:relaunchApp'),
   getAppVersion: () => ipcRenderer.invoke('system:getAppVersion'),
   checkForUpdate: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  cancelUpdateDownload: () => ipcRenderer.invoke('updater:cancelDownload'),
   installUpdateNow: () => ipcRenderer.invoke('updater:installNow'),
   onUpdateStatus: (callback: (status: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, data: unknown): void => callback(data)

@@ -128,6 +128,8 @@ export interface ProjectManagerApi {
   relaunchApp: () => Promise<void>
   getAppVersion: () => Promise<string>
   checkForUpdate: () => Promise<ApiResult<null>>
+  downloadUpdate: () => Promise<ApiResult<null>>
+  cancelUpdateDownload: () => Promise<ApiResult<null>>
   installUpdateNow: () => Promise<void>
   onUpdateStatus: (callback: (status: UpdaterStatus) => void) => () => void
   deleteProject: (id: string) => Promise<ApiResult<null>>
