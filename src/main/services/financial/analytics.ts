@@ -415,7 +415,7 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
     .slice(0, 10)
   const asOfDate = getLocalIsoDate(new Date())
   const interestStartDates = getReceivableInterestStartDates(asOfDate, projects)
-  const receivableInterestByProject = projects
+  const projectReceivableInterest = projects
     .filter((project) => !project.receivableFollowUpPaused)
     .map((project) => {
       const balance = computeFinancialSummary(project.id).balance
@@ -433,8 +433,10 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
         )
       }
     })
-    .filter((project) => project.balance > 0 && Math.round(project.interest) > 0)
+    .filter((project) => project.balance > 0)
     .sort((left, right) => right.interest - left.interest)
+  const receivableInterestByProject = projectReceivableInterest
+    .filter((project) => Math.round(project.interest) > 0)
 
   return {
     ...totals,
@@ -452,7 +454,7 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
     monthly: months,
     receivableInterestRate: annualRate,
     receivableInterestTotal: Math.round(
-      receivableInterestByProject.reduce((total, project) => total + project.interest, 0)
+      projectReceivableInterest.reduce((total, project) => total + project.interest, 0)
     ),
     receivableInterestByProject,
     paymentMethods: [...methodTotals]
