@@ -18,6 +18,7 @@ import { formatToman } from '@renderer/shared/format'
 import type { LucideIcon } from 'lucide-react'
 import {
   CircleDollarSign,
+  BadgeCheck,
   ClipboardCheck,
   Clock3,
   Bell,
@@ -28,6 +29,7 @@ import {
   Ruler,
   Layers3,
   Pencil,
+  RotateCcw,
   Trash2
 } from 'lucide-react'
 
@@ -68,6 +70,8 @@ export function ProjectDetailPage(): JSX.Element {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deletingProject, setDeletingProject] = useState(false)
+  const [updatingReceivableFollowUp, setUpdatingReceivableFollowUp] = useState(false)
+  const [receivableFollowUpError, setReceivableFollowUpError] = useState<string | null>(null)
 
   const load = (): void => {
     if (!id) return
@@ -116,6 +120,27 @@ export function ProjectDetailPage(): JSX.Element {
       setDeleteError(cause instanceof Error ? cause.message : 'حذف پروژه انجام نشد.')
     } finally {
       setDeletingProject(false)
+    }
+  }
+
+  const handleReceivableFollowUpToggle = async (): Promise<void> => {
+    if (!id || !project || !financial || financial.balance <= 0 || updatingReceivableFollowUp) return
+    const paused = !project.receivableFollowUpPaused
+    setUpdatingReceivableFollowUp(true)
+    setReceivableFollowUpError(null)
+    try {
+      const result = await window.api.setProjectReceivableFollowUpPaused(id, paused)
+      if (!result.ok) {
+        setReceivableFollowUpError(result.error?.message ?? 'تغییر وضعیت پیگیری مطالبات ناموفق بود.')
+        return
+      }
+      setProject({ ...project, receivableFollowUpPaused: paused })
+    } catch (cause) {
+      setReceivableFollowUpError(
+        cause instanceof Error ? cause.message : 'تغییر وضعیت پیگیری مطالبات ناموفق بود.'
+      )
+    } finally {
+      setUpdatingReceivableFollowUp(false)
     }
   }
 
@@ -202,15 +227,37 @@ export function ProjectDetailPage(): JSX.Element {
 
       <Card className="relative overflow-hidden border-emerald-300/15 bg-gradient-to-br from-emerald-400/[0.045] via-neutral-900/80 to-neutral-950 p-4 sm:p-5">
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-emerald-300/50 to-transparent" />
-        <div className="mb-4 flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200">
-            <CircleDollarSign size={17} />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold text-neutral-100">خلاصه‌ی مالی پروژه</h2>
-            <p className="mt-1 text-xs text-neutral-500">تخفیف مؤثر با افزایش پرداخت‌ها خودکار تعدیل می‌شود تا مانده‌ی قرارداد منفی نشود.</p>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200">
+              <CircleDollarSign size={17} />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-neutral-100">خلاصه‌ی مالی پروژه</h2>
+              <p className="mt-1 text-xs text-neutral-500">تخفیف مؤثر با افزایش پرداخت‌ها خودکار تعدیل می‌شود تا مانده‌ی قرارداد منفی نشود.</p>
+            </div>
           </div>
+          {financial && financial.balance > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => void handleReceivableFollowUpToggle()}
+              disabled={updatingReceivableFollowUp}
+              title={project.receivableFollowUpPaused
+                ? 'پروژه دوباره در محاسبه‌ی خواب پول و مطالبات باز قرار می‌گیرد.'
+                : 'پروژه از خواب پول و فهرست مطالبات باز خارج می‌شود؛ مانده‌ی قرارداد حفظ خواهد شد.'}
+            >
+              {project.receivableFollowUpPaused ? <RotateCcw size={14} /> : <BadgeCheck size={14} />}
+              {updatingReceivableFollowUp
+                ? 'در حال ذخیره...'
+                : project.receivableFollowUpPaused
+                  ? 'ادامه پیگیری'
+                  : 'بستن پیگیری مالی'}
+            </Button>
+          )}
         </div>
+        {receivableFollowUpError && (
+          <p role="alert" className="mb-3 text-xs text-red-300">{receivableFollowUpError}</p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
             label="برآورد قیمتی"

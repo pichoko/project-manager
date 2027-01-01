@@ -237,26 +237,28 @@ export function getDashboardData(): DashboardData {
   for (const p of allProjects) {
     const summary = computeFinancialSummary(p.id)
     totalContractAmount += summary.contractAmount
-    totalBalance += summary.balance
 
     if (summary.balance > 0) {
-      outstandingProjects.push({
-        projectId: p.id,
-        projectNumber: p.projectNumber,
-        projectName: p.projectName,
-        ownerName: p.ownerName,
-        referrerName: p.referrerName?.trim() || 'بدون ارجاع‌دهنده',
-        balance: summary.balance,
-        createdAt: p.createdAt
-      })
-      needingAttention.push({
-        id: p.id,
-        projectNumber: p.projectNumber,
-        ownerName: p.ownerName,
-        projectName: p.projectName,
-        balance: summary.balance,
-        createdAt: p.createdAt
-      })
+      if (!p.receivableFollowUpPaused) {
+        totalBalance += summary.balance
+        outstandingProjects.push({
+          projectId: p.id,
+          projectNumber: p.projectNumber,
+          projectName: p.projectName,
+          ownerName: p.ownerName,
+          referrerName: p.referrerName?.trim() || 'بدون ارجاع‌دهنده',
+          balance: summary.balance,
+          createdAt: p.createdAt
+        })
+        needingAttention.push({
+          id: p.id,
+          projectNumber: p.projectNumber,
+          ownerName: p.ownerName,
+          projectName: p.projectName,
+          balance: summary.balance,
+          createdAt: p.createdAt
+        })
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { and, eq } from 'drizzle-orm'
 import { getDatabase, getFirstActiveSetting } from '../database/client'
-import { projectEvents, projectStageDurations, settings, timeline } from '../database/schema'
+import { projectEvents, projectStageDurations, projects, settings, timeline } from '../database/schema'
 import { removeProjectAttachmentFiles } from './attachmentService'
 import {
   createProject as createProjectRecord,
@@ -18,6 +18,7 @@ import {
   type CreateProjectInput as RepositoryCreateProjectInput
 } from '../database/repositories/projects'
 import { listSettingsByCategory } from '../database/repositories/settings'
+import { computeFinancialSummary } from './financial/summary'
 
 // در رابط کاربری، statusId/stageId دیگه از فرم ساخت پروژه گرفته نمی‌شن (طبق تصمیم اخیر) -
 // اگه کاربر چیزی نفرسته، اولین وضعیت/مرحله‌ی فعال به‌صورت خودکار انتخاب می‌شه.
@@ -110,6 +111,36 @@ export function createProject(input: CreateProjectRequest): string {
 
 export function updateProject(id: string, input: Partial<RepositoryCreateProjectInput>): void {
   updateProjectRecord(id, input)
+}
+
+export function setProjectReceivableFollowUpPaused(projectId: string, paused: boolean): void {
+  const project = getProjectById(projectId)
+  if (!project) throw new Error('پروژه یافت نشد.')
+  if (computeFinancialSummary(projectId).balance <= 0) {
+    throw new Error('برای تغییر وضعیت پیگیری، پروژه باید مانده‌ی قابل‌دریافت داشته باشد.')
+  }
+  if (project.receivableFollowUpPaused === paused) return
+
+  const now = new Date().toISOString()
+  getDatabase().transaction((tx) => {
+    tx.update(projects)
+      .set({ receivableFollowUpPaused: paused, updatedAt: now })
+      .where(eq(projects.id, projectId))
+      .run()
+    tx.insert(timeline)
+      .values({
+        id: randomUUID(),
+        projectId,
+        eventType: 'receivable_follow_up_changed',
+        title: paused ? 'پیگیری مطالبات بسته شد' : 'پیگیری مطالبات ادامه پیدا کرد',
+        description: paused
+          ? 'این پروژه از محاسبه‌ی خواب پول و فهرست مطالبات باز خارج شد؛ مانده‌ی قرارداد حفظ شد.'
+          : 'این پروژه دوباره در محاسبه‌ی خواب پول و فهرست مطالبات باز قرار گرفت.',
+        eventDate: now,
+        createdAt: now
+      })
+      .run()
+  })
 }
 
 export interface ChangeStatusStageInput {

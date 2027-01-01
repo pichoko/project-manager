@@ -326,3 +326,9 @@ CREATE TABLE IF NOT EXISTS \`iranian_holiday_calendar_years\` (
   \`fetched_at\` text NOT NULL
 );
 `
+
+// MIGRATION_15: امکان بستن پیگیری مطالبات بدون تغییر مانده‌ی واقعی پروژه
+export const MIGRATION_15_PROJECT_RECEIVABLE_FOLLOW_UP = `
+ALTER TABLE \`projects\`
+  ADD COLUMN \`receivable_follow_up_paused\` integer NOT NULL DEFAULT false;
+`

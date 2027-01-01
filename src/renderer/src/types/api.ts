@@ -50,6 +50,7 @@ export interface ProjectManagerApi {
   getProject: (id: string) => Promise<ApiResult<ProjectRecord>>
   createProject: (input: Record<string, unknown>) => Promise<ApiResult<{ id: string }>>
   updateProject: (id: string, input: Record<string, unknown>) => Promise<ApiResult<null>>
+  setProjectReceivableFollowUpPaused: (id: string, paused: boolean) => Promise<ApiResult<null>>
   changeProjectStatusStage: (
     id: string,
     input: { statusId?: string; stageId?: string; reason?: string; eventDate?: string }

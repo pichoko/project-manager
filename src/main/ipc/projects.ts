@@ -13,6 +13,7 @@ import {
   restoreProject,
   searchProjects,
   updateProject,
+  setProjectReceivableFollowUpPaused,
   updateLatestProjectStatusStageHistoryDate,
   updateProjectStatusStageHistoryDate,
   updateProjectStageDurations,
@@ -85,6 +86,28 @@ export function registerProjectsIpc(): void {
       }
       console.error(error)
       return { ok: false, error: { code: 'DB_ERROR', message: 'خطا در ویرایش پروژه' } }
+    }
+  })
+
+  ipcMain.handle('projects:setReceivableFollowUpPaused', (_event, id: string, paused: unknown) => {
+    try {
+      if (typeof paused !== 'boolean') {
+        return {
+          ok: false,
+          error: { code: 'VALIDATION', message: 'وضعیت پیگیری مطالبات معتبر نیست.' }
+        }
+      }
+      setProjectReceivableFollowUpPaused(id, paused)
+      return { ok: true }
+    } catch (error) {
+      console.error(error)
+      return {
+        ok: false,
+        error: {
+          code: 'RECEIVABLE_FOLLOW_UP_ERROR',
+          message: error instanceof Error ? error.message : 'تغییر وضعیت پیگیری مطالبات ناموفق بود.'
+        }
+      }
     }
   })
 

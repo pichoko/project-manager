@@ -38,6 +38,7 @@ export interface ProjectRecord {
   checkerId: string | null
   statusId: string
   stageId: string
+  receivableFollowUpPaused: boolean
   structureTypeId: string | null
   frameTypeId: string | null
   initialArea: number | null
@@ -358,6 +359,14 @@ export interface PaymentsAnalytics {
     projectName: string | null
     ownerName: string
     balance: number
+  }>
+  allOutstandingProjects: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    balance: number
+    receivableFollowUpPaused: boolean
   }>
   outstandingByReferrer: OutstandingByReferrer[]
   refundsByProject: Array<{

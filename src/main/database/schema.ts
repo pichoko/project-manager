@@ -48,6 +48,9 @@ export const projects = sqliteTable(
     stageId: text('stage_id')
       .notNull()
       .references(() => settings.id),
+    receivableFollowUpPaused: integer('receivable_follow_up_paused', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     structureTypeId: text('structure_type_id').references(() => settings.id),
     frameTypeId: text('frame_type_id').references(() => settings.id),
     initialArea: real('initial_area'),

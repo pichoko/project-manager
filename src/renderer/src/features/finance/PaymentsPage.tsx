@@ -34,6 +34,7 @@ export function PaymentsPage(): JSX.Element {
   const [referrerFilterOpen, setReferrerFilterOpen] = useState(false)
   const [expandedReferrer, setExpandedReferrer] = useState<string | null>(null)
   const [refundsDialogOpen, setRefundsDialogOpen] = useState(false)
+  const [receivablesDialogOpen, setReceivablesDialogOpen] = useState(false)
 
   const load = async (annualRate = Number(localStorage.getItem('manageOS.receivable-interest-rate') ?? 30)): Promise<void> => {
     setLoading(true)
@@ -66,13 +67,22 @@ export function PaymentsPage(): JSX.Element {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [refundsDialogOpen])
 
+  useEffect(() => {
+    if (!receivablesDialogOpen) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setReceivablesDialogOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [receivablesDialogOpen])
+
   const monthly = useMemo(
     () => data?.monthly.slice(-monthsShown) ?? [],
     [data, monthsShown]
   )
   const hoveredMonth = monthly.find((month) => month.month === hoveredMonthKey) ?? null
   const selectedMonth = monthly.find((month) => month.month === selectedMonthKey) ?? null
-  const openReceivableBalance = data?.outstandingByReferrer.reduce((total, referrer) => total + referrer.balance, 0) ?? 0
+  const openReceivableBalance = data?.allOutstandingProjects.reduce((total, project) => total + project.balance, 0) ?? 0
   const receivableBalanceWithInterest = openReceivableBalance + (data?.receivableInterestTotal ?? 0)
   const hoveredMonthLabel = hoveredMonth
     ? (() => {
@@ -157,7 +167,20 @@ export function PaymentsPage(): JSX.Element {
               </div>
             </Card>
             <MetricCard label="مجموع دریافتی" value={formatToman(data.totalReceived)} detail="جمع پرداخت‌های ثبت‌شده" icon={CircleDollarSign} accentClassName="text-emerald-300" />
-            <MetricCard label="مانده‌ی مطالبات" value={formatToman(data.projectBalance)} detail={`${data.outstandingProjects.length.toLocaleString('fa-IR')} پروژه دارای مانده`} icon={BarChart3} accentClassName="text-amber-300" />
+            <button
+              type="button"
+              onClick={() => setReceivablesDialogOpen(true)}
+              aria-haspopup="dialog"
+              className="rounded-2xl text-right transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60"
+            >
+              <MetricCard
+                label="مانده‌ی مطالبات"
+                value={formatToman(data.projectBalance)}
+                detail={`${data.allOutstandingProjects.length.toLocaleString('fa-IR')} پروژه دارای مانده · برای مشاهده کلیک کنید`}
+                icon={BarChart3}
+                accentClassName="text-amber-300"
+              />
+            </button>
             <button
               type="button"
               onClick={() => setRefundsDialogOpen(true)}
@@ -371,7 +394,7 @@ export function PaymentsPage(): JSX.Element {
               <div>
                 <h2 className="text-sm font-bold text-neutral-100">برآورد خواب پول مطالبات</h2>
                 <p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">
-                  روزشمار و بدون سود مرکب؛ نرخ سالانه روی مانده‌ی مثبت از تاریخ هر رویداد مالی تا امروز اعمال می‌شود.
+                  روزشمار و بدون سود مرکب؛ از تاریخ اولین ورود به «منتظر تسویه‌حساب» یا «انتظار برای مهر برجسته» محاسبه می‌شود.
                 </p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
@@ -662,6 +685,62 @@ export function PaymentsPage(): JSX.Element {
                           <span className="mt-1 block truncate text-[10px] text-neutral-400">{project.projectName || project.ownerName} · {project.refundCount.toLocaleString('fa-IR')} استرداد</span>
                         </span>
                         <span className="shrink-0 text-xs font-semibold text-rose-300">{formatToman(project.totalRefunded)}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </section>
+            </div>
+          )}
+          {receivablesDialogOpen && (
+            <div
+              className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 px-3 py-[7vh] backdrop-blur-sm sm:px-6"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setReceivablesDialogOpen(false)
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="receivable-projects-title"
+                className="w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/90 shadow-2xl shadow-black/50 backdrop-blur-2xl"
+              >
+                <header className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-4 py-4 sm:px-6">
+                  <div>
+                    <h2 id="receivable-projects-title" className="text-sm font-bold text-neutral-100">همه‌ی پروژه‌های دارای مانده</h2>
+                    <p className="mt-1 text-xs text-neutral-400">مانده‌ی قرارداد حفظ می‌شود، حتی اگر پیگیری مالی پروژه بسته شده باشد.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReceivablesDialogOpen(false)}
+                    aria-label="بستن فهرست مطالبات"
+                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-100"
+                  >
+                    <X size={16} />
+                  </button>
+                </header>
+                <div className="max-h-[70vh] space-y-1 overflow-y-auto p-3 sm:p-4">
+                  {data.allOutstandingProjects.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-neutral-400">پروژه‌ای با مانده‌ی قابل‌دریافت وجود ندارد.</p>
+                  ) : (
+                    data.allOutstandingProjects.map((project) => (
+                      <button
+                        key={project.projectId}
+                        type="button"
+                        onClick={() => {
+                          setReceivablesDialogOpen(false)
+                          navigate(`/projects/${project.projectId}`)
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-right transition-colors hover:bg-white/[0.04]"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-amber-200">پرونده‌ی {project.projectNumber}</span>
+                          <span className="mt-1 block truncate text-[10px] text-neutral-400">
+                            {project.projectName || project.ownerName}
+                            {project.receivableFollowUpPaused ? ' · پیگیری بسته' : ''}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-amber-300">{formatToman(project.balance)}</span>
                       </button>
                     ))
                   )}

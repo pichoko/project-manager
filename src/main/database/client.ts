@@ -19,7 +19,8 @@ import {
   MIGRATION_11_PROJECT_NUMBER_UNIQUE_ACTIVE,
   MIGRATION_12_PROJECT_TARIFF_CALCULATION_BASIS,
   MIGRATION_13_ADD_REGISTRATION_PLATE,
-  MIGRATION_14_STAGE_DURATIONS_AND_HOLIDAY_CALENDAR
+  MIGRATION_14_STAGE_DURATIONS_AND_HOLIDAY_CALENDAR,
+  MIGRATION_15_PROJECT_RECEIVABLE_FOLLOW_UP
 } from './migrations'
 
 let sqlite: Database.Database | null = null
@@ -151,6 +152,13 @@ export function getDatabase(): ReturnType<typeof drizzle<typeof schema>> {
   if (currentVersion < 14) {
     sqlite.exec(MIGRATION_14_STAGE_DURATIONS_AND_HOLIDAY_CALENDAR)
     sqlite.pragma('user_version = 14')
+  }
+
+  if (currentVersion < 15) {
+    if (!columnExists(sqlite, 'projects', 'receivable_follow_up_paused')) {
+      sqlite.exec(MIGRATION_15_PROJECT_RECEIVABLE_FOLLOW_UP)
+    }
+    sqlite.pragma('user_version = 15')
   }
 
   dbInstance = drizzle(sqlite, { schema })

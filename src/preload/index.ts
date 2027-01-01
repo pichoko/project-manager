@@ -28,6 +28,8 @@ const api = {
   getProject: (id: string) => ipcRenderer.invoke('projects:getById', id),
   createProject: (input: unknown) => ipcRenderer.invoke('projects:create', input),
   updateProject: (id: string, input: unknown) => ipcRenderer.invoke('projects:update', id, input),
+  setProjectReceivableFollowUpPaused: (id: string, paused: boolean) =>
+    ipcRenderer.invoke('projects:setReceivableFollowUpPaused', id, paused),
   listSettings: (category: string) => ipcRenderer.invoke('settings:listByCategory', category),
   listFinancialEvents: (projectId: string) =>
     ipcRenderer.invoke('financial:listByProject', projectId),

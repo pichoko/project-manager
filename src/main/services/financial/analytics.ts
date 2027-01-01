@@ -1,6 +1,9 @@
 // Aggregates payment events into chart/report data and calculates receivable interest.
 import { listProjects } from '../../database/repositories/projects'
 import { listAllPaymentEvents, listFinancialEventsByProject } from '../../database/repositories/financialEvents'
+import { getDatabase } from '../../database/client'
+import { projectEvents, settings } from '../../database/schema'
+import { and, eq, or } from 'drizzle-orm'
 import {
   getStamperFeesPaidByMonth,
   getStamperFeesPaidByYear,
@@ -54,6 +57,14 @@ export interface PaymentsAnalytics {
     projectName: string | null
     ownerName: string
     balance: number
+  }>
+  allOutstandingProjects: Array<{
+    projectId: string
+    projectNumber: string
+    projectName: string | null
+    ownerName: string
+    balance: number
+    receivableFollowUpPaused: boolean
   }>
   outstandingByReferrer: OutstandingByReferrer[]
   refundsByProject: Array<{
@@ -123,8 +134,10 @@ function daysBetween(start: string, end: string): number {
 function calculateReceivableInterest(
   projectId: string,
   annualRate: number,
-  asOfDate: string
+  asOfDate: string,
+  startDate: string | null
 ): number {
+  if (!startDate || startDate > asOfDate) return 0
   const events = listFinancialEventsByProject(projectId)
     .filter((event) => ['estimate', 'discount', 'payment', 'refund'].includes(event.eventType))
     .filter((event) => {
@@ -145,7 +158,12 @@ function calculateReceivableInterest(
   // Apply the balance that existed before each event to the days leading up to that event.
   for (const event of events) {
     const eventDate = event.eventDate.slice(0, 10)
-    if (cursor) accrued += Math.max(balance, 0) * dailyRate * daysBetween(cursor, eventDate)
+    if (cursor && eventDate > startDate) {
+      accrued += Math.max(balance, 0) * dailyRate * daysBetween(
+        cursor < startDate ? startDate : cursor,
+        eventDate
+      )
+    }
 
     switch (event.eventType) {
       case 'estimate':
@@ -165,8 +183,60 @@ function calculateReceivableInterest(
     cursor = eventDate
   }
 
-  if (cursor) accrued += Math.max(balance, 0) * dailyRate * daysBetween(cursor, asOfDate)
+  const accrualCursor = cursor && cursor > startDate ? cursor : startDate
+  accrued += Math.max(balance, 0) * dailyRate * daysBetween(accrualCursor, asOfDate)
   return Math.max(0, accrued)
+}
+
+function getReceivableInterestStartDates(
+  asOfDate: string,
+  projectRecords: ReturnType<typeof listProjects>
+): Map<string, string> {
+  const events = getDatabase()
+    .select({
+      projectId: projectEvents.projectId,
+      eventType: projectEvents.eventType,
+      newValue: projectEvents.newValue,
+      eventDate: projectEvents.eventDate
+    })
+    .from(projectEvents)
+    .where(or(
+      and(eq(projectEvents.eventType, 'status_changed'), eq(projectEvents.newValue, 'منتظر تسویه‌حساب')),
+      and(eq(projectEvents.eventType, 'stage_changed'), eq(projectEvents.newValue, 'انتظار برای مهر برجسته'))
+    ))
+    .all()
+  const starts = new Map<string, string>()
+  for (const event of events) {
+    const date = event.eventDate.slice(0, 10)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > asOfDate) continue
+    const current = starts.get(event.projectId)
+    if (!current || date < current) starts.set(event.projectId, date)
+  }
+
+  const milestoneSettings = getDatabase()
+    .select({ id: settings.id, category: settings.category, name: settings.name })
+    .from(settings)
+    .where(or(
+      and(eq(settings.category, 'status'), eq(settings.name, 'منتظر تسویه‌حساب')),
+      and(eq(settings.category, 'stage'), eq(settings.name, 'انتظار برای مهر برجسته'))
+    ))
+    .all()
+  const waitingSettlementStatusId = milestoneSettings.find(
+    (setting) => setting.category === 'status'
+  )?.id
+  const waitingStamperStageId = milestoneSettings.find(
+    (setting) => setting.category === 'stage'
+  )?.id
+  for (const project of projectRecords) {
+    if (starts.has(project.id)) continue
+    if (
+      project.statusId !== waitingSettlementStatusId &&
+      project.stageId !== waitingStamperStageId
+    ) continue
+    const date = project.createdAt.slice(0, 10)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date <= asOfDate) starts.set(project.id, date)
+  }
+  return starts
 }
 
 export function groupOutstandingByReferrer(projects: OutstandingProject[]): OutstandingByReferrer[] {
@@ -325,14 +395,28 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
     ownerName: project.ownerName,
     referrerName: project.referrerName?.trim() || 'بدون ارجاع‌دهنده',
     balance: computeFinancialSummary(project.id).balance,
+    receivableFollowUpPaused: project.receivableFollowUpPaused,
     createdAt: project.createdAt
   }))
-  const outstandingProjects = projectBalances
+  const allOutstandingProjects = projectBalances
     .filter((project) => project.balance > 0)
+    .map((project) => ({
+      projectId: project.projectId,
+      projectNumber: project.projectNumber,
+      projectName: project.projectName,
+      ownerName: project.ownerName,
+      balance: project.balance,
+      receivableFollowUpPaused: project.receivableFollowUpPaused
+    }))
+    .sort((a, b) => b.balance - a.balance)
+  const outstandingProjects = projectBalances
+    .filter((project) => project.balance > 0 && !project.receivableFollowUpPaused)
     .sort((a, b) => b.balance - a.balance)
     .slice(0, 10)
   const asOfDate = getLocalIsoDate(new Date())
+  const interestStartDates = getReceivableInterestStartDates(asOfDate, projects)
   const receivableInterestByProject = projects
+    .filter((project) => !project.receivableFollowUpPaused)
     .map((project) => {
       const balance = computeFinancialSummary(project.id).balance
       return {
@@ -341,10 +425,15 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
         projectName: project.projectName,
         ownerName: project.ownerName,
         balance,
-        interest: calculateReceivableInterest(project.id, annualRate, asOfDate)
+        interest: calculateReceivableInterest(
+          project.id,
+          annualRate,
+          asOfDate,
+          interestStartDates.get(project.id) ?? null
+        )
       }
     })
-    .filter((project) => project.balance > 0)
+    .filter((project) => project.balance > 0 && Math.round(project.interest) > 0)
     .sort((left, right) => right.interest - left.interest)
 
   return {
@@ -371,7 +460,10 @@ export function getPaymentsAnalytics(annualRate = 30): PaymentsAnalytics {
       .filter((item) => item.total > 0)
       .sort((a, b) => b.total - a.total),
     outstandingProjects,
-    outstandingByReferrer: groupOutstandingByReferrer(projectBalances.filter((project) => project.balance > 0)),
+    allOutstandingProjects,
+    outstandingByReferrer: groupOutstandingByReferrer(
+      projectBalances.filter((project) => project.balance > 0 && !project.receivableFollowUpPaused)
+    ),
     refundsByProject: [...refundedProjects.values()].sort((left, right) => right.totalRefunded - left.totalRefunded)
   }
 }
