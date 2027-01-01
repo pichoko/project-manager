@@ -42,6 +42,14 @@ export function UpdateSettingsSection(): JSX.Element {
     }
   }
 
+  const releaseNotes = status?.status === 'available'
+    ? status.releaseNotes
+        ?.split(/\r?\n/)
+        .map((line) => line.replace(/^#{1,6}\s+/, '').replace(/^\s*[-*]\s+/, '• '))
+        .join('\n')
+        .trim()
+    : undefined
+
   return (
     <Card className="space-y-3">
       <h3 className="text-sm font-bold">به‌روزرسانی برنامه</h3>
@@ -56,6 +64,15 @@ export function UpdateSettingsSection(): JSX.Element {
       {status?.status === 'available' && (
         <div className="space-y-2">
           <p className="text-xs text-amber-400">نسخه‌ی جدید ({status.version}) آماده‌ی دریافت است.</p>
+          <section
+            aria-label="تغییرات نسخه‌ی جدید"
+            className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-white/[0.08] bg-black/20 p-3"
+          >
+            <h4 className="text-xs font-semibold text-neutral-200">تغییرات این نسخه</h4>
+            <p className="whitespace-pre-wrap text-xs leading-5 text-neutral-400">
+              {releaseNotes || 'برای این نسخه یادداشت انتشار ثبت نشده است.'}
+            </p>
+          </section>
           <Button onClick={() => void handleDownload()}>دریافت به‌روزرسانی</Button>
         </div>
       )}

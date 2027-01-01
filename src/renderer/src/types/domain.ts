@@ -422,7 +422,7 @@ export interface ChecklistItemRecord {
 
 export type UpdaterStatus =
   | { status: 'checking' }
-  | { status: 'available'; version: string }
+  | { status: 'available'; version: string; releaseNotes?: string }
   | { status: 'not-available' }
   | { status: 'downloading'; percent: number }
   | { status: 'downloaded'; version: string }
